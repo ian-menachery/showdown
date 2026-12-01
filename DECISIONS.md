@@ -4750,3 +4750,13 @@ spots; editing Gate Z's record.
   position remain the model.
 - The trainer page keeps its note on near-ties facing an open: read a close 3-bet with a
   weak hand as a fold.
+
+### 65. Parked until the Aug 2027 review (2026-11-30)
+
+Ian parked his side projects to focus on graduating and starting at IBM (2027-02-15). He'll
+review them in Aug 2027, once his travel load and IBM's IP terms are known. `main` is clean and
+matches GitHub, and the merged `claude/*` branches are gone.
+
+- **Rules out:** new trainer steps, gates or tuning before that review.
+- **Resume:** the trainer try-out (50 drills, plus 5 hands per top leak from his own PokerStars
+  export) is the first step back. Notes are in `~/projects/ideas/lists/parked.md`.
