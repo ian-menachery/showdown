@@ -4,6 +4,20 @@ Showdown is reopened on purpose (Ian, 2026-12-07); the park in DECISIONS 65 is l
 logging item. Findings referenced by number are in [`review-2026-12-07.md`](review-2026-12-07.md).
 Hours are focused work. Nothing here starts until Ian picks.
 
+## Status, 2026-12-07 (end of the first session)
+
+Done and pushed (latest 2ae8bfb): Goal 1 steps 2 to 5 and 8 (bug fixes with tests, CI file, README,
+ARCHITECTURE.md, repo CLAUDE.md); Goal 3 steps 2 to 5 (keyboard shortcuts, all-sessions history, spaced
+repetition, "Drill this leak"); Goal 2 step 2 (live-path fixes).
+
+Written, not run and not committed (the working tree has them): the Goal 2 step 1 `/live` page
+(`bot/static/live.html`, `/api/advise`, `tests/test_live_page.py`). It waits on being run with ClubWPT Gold
+closed (DECISIONS 13).
+
+Not started: Goal 1 steps 1 (green gate: the latency test fails while ClubWPT Gold loads the machine) and 6 to 7
+(screenshots, site write-up); Goal 3 steps 1 (Ian's try-out), 6 (postflop drills) and 7 (polish); Goal 2 steps 3
+to 4 (multiway, reasoning panel). Review findings still open: 6, 9, 10, 13 to 15, 17 to 19.
+
 ## Goal 1: impressive and reliable (about 14 h)
 
 1. Make `py gate.py` green: rerun the latency test on an idle machine; bisect if it still fails (1 h).
