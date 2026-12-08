@@ -145,6 +145,37 @@ class App:
             raise PlayError(f"bad spot: {error}") from None
         return {"suggestion": suggestion.as_dict()}
 
+    def multiway(self, body: dict) -> dict:
+        """Approximate postflop advice with 2 to 5 opponents, each on a top-N% range (DECISIONS 67)."""
+        from showdown.equity.cards import make_combo, parse_cards
+        from showdown.live.advisor import Advisor, top_range
+        from showdown.live.multiway import advise_multiway
+
+        try:
+            a, b = parse_cards(str(body.get("hero", "")))
+            board = parse_cards(str(body.get("board", "")))
+            opponents = int(body.get("opponents") or 2)
+            top = float(body.get("top") or 50)
+            if not 2 <= opponents <= 5:
+                raise ValueError("opponents must be 2 to 5")
+            if not 1 <= top <= 100:
+                raise ValueError("top % must be 1 to 100")
+            with self._lock:
+                if self._advisor is None:
+                    self._advisor = Advisor.load(log_path=None)
+            combos = top_range(top, self._advisor.strategy.matrix)
+            suggestion = advise_multiway(
+                make_combo(a, b),
+                board,
+                [combos] * opponents,
+                pot_bb=float(body.get("pot") or 0),
+                to_call_bb=float(body.get("to_call") or 0),
+                label=f"{opponents} opponents, each top {top:g}%",
+            )
+        except (ValueError, KeyError, TypeError) as error:
+            raise PlayError(f"bad spot: {error}") from None
+        return {"suggestion": suggestion.as_dict()}
+
     def sixmax(self, body: dict) -> dict:
         """One six-max preflop spot (unopened, limped or facing an open) against player types:
         the engine's text answer, as `showdown sixmax` prints it (suggest-only)."""
@@ -303,6 +334,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/review": app.review,
             "/api/advise": app.advise,
             "/api/sixmax": app.sixmax,
+            "/api/multiway": app.multiway,
         }
         path = urlparse(self.path).path
         route = routes.get(path)

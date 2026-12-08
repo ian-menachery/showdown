@@ -103,6 +103,23 @@
     <div class="row"><button id="m-go">Evaluate</button></div>
     <pre id="m-out" class="hidden"></pre>
   </section>
+
+  <section>
+    <h2>Postflop with 3 to 6 players (approximate)</h2>
+    <p class="note">Your equity against each opponent's range at once, then call, fold, bet or check by the
+      DECISIONS 67 rule. No solver: an approximation, not strategy.</p>
+    <div class="row">
+      <label>Your hand<input id="w-hero" placeholder="AsKd" autocomplete="off"></label>
+      <label>Board<input id="w-board" placeholder="Ad7c2d" autocomplete="off"></label>
+      <label>Opponents still in<select id="w-opponents"><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+      <label>Their range, top %<input id="w-top" value="50" inputmode="numeric"></label>
+      <label>Pot (bb)<input id="w-pot" inputmode="decimal"></label>
+      <label>To call (bb)<input id="w-to_call" value="0" inputmode="decimal"></label>
+    </div>
+    <p class="error" id="w-error"></p>
+    <div class="row"><button id="w-go">Advise</button></div>
+    <pre id="w-out" class="hidden"></pre>
+  </section>
 </main>
 <script>
 const TOKEN = document.querySelector('meta[name="showdown-token"]').content;
@@ -177,10 +194,35 @@ $("m-go").onclick = async () => {
   }
 };
 
+$("w-go").onclick = async () => {
+  $("w-error").textContent = "";
+  const body = {};
+  for (const id of ["hero", "board", "opponents", "top", "pot", "to_call"]) body[id] = $("w-" + id).value;
+  try {
+    const response = await fetch("/api/multiway", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Showdown-Token": TOKEN },
+      body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    const x = data.suggestion;
+    $("w-out").textContent = [
+      `${x.street}: ${x.action}${x.size_bb ? " " + x.size_bb + " bb" : ""}`,
+      `equity ${(100 * x.equity).toFixed(1)}% (+/- ${(100 * x.se).toFixed(1)}), needs ${(100 * x.threshold).toFixed(1)}%`,
+      x.villain_range, x.source, ...x.notes].join("\n");
+    $("w-out").classList.remove("hidden");
+  } catch (e) {
+    $("w-out").classList.add("hidden");
+    $("w-error").textContent = e.message;
+  }
+};
+
 $("go").onclick = advise;
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.target.tagName === "BUTTON") return;
-  if (e.target.id.startsWith("m-")) $("m-go").click(); else advise();
+  if (e.target.id.startsWith("m-")) $("m-go").click();
+  else if (e.target.id.startsWith("w-")) $("w-go").click();
+  else advise();
 });
 </script>
 </body>

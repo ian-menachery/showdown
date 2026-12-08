@@ -147,3 +147,50 @@ def test_advise_needs_the_token(server) -> None:
     conn = http.client.HTTPConnection("127.0.0.1", server.port)
     conn.request("POST", "/api/advise", body=b"{}", headers={"Host": f"127.0.0.1:{server.port}"})
     assert conn.getresponse().status == 403
+
+
+def _multiway(srv, body):
+    request = urllib.request.Request(
+        srv.url.rstrip("/") + "/api/multiway",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "X-Showdown-Token": srv.app.token},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read())
+
+
+def test_multiway_postflop_is_labelled_approximate(server) -> None:
+    status, data = _multiway(
+        server,
+        {
+            "hero": "AsAh",
+            "board": "Ad7c2d",
+            "opponents": "3",
+            "top": "40",
+            "pot": "10",
+            "to_call": "0",
+        },
+    )
+    x = data["suggestion"]
+    assert status == 200 and x["action"] == "bet"
+    assert "approximate" in x["source"] and "4 players" in x["source"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"hero": "AsAh", "board": "Ad7c2d", "opponents": "1", "pot": "10"},
+        {"hero": "AsAh", "board": "Ad7c2d", "opponents": "9", "pot": "10"},
+        {"hero": "AsAh", "board": "", "opponents": "2", "pot": "10"},
+        {"hero": "AsAh", "board": "Ad7c2d", "opponents": "2", "top": "0", "pot": "10"},
+        {"hero": "AsAh", "board": "Ad7c2d", "opponents": "2", "pot": "x"},
+        {"hero": "AsAh", "board": "As7c2d", "opponents": "2", "pot": "10"},
+    ],
+)
+def test_multiway_bad_spots_are_a_400(server, body) -> None:
+    status, data = _multiway(server, body)
+    assert status == 400 and "error" in data

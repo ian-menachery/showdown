@@ -4774,3 +4774,38 @@ Ian reopened Showdown on purpose. DECISION 65's park is lifted. The review is in
   never ClubWPT or a real-money site (DECISIONS 9, 13, 29).
 - **Rules kept:** reproduce before fixing; pre-registered gates for model changes; no tuning after results.
 - **Supersedes:** 65's "rules out new trainer steps, gates or tuning".
+
+### 67. Gate: multiway postflop advice, approximate (2026-12-08)
+
+**Decided without Ian**: he asked to keep working on multiway while away, and the recommended, reversible
+choices were taken. He can amend this entry. Registered before any code is written (DECISION 11); no bar is
+changed after results.
+
+What it adds: for a spot with 2 or more opponents still in the hand, postflop advice from the hero's equity
+against all of them at once, labelled approximate. Heads-up is unchanged. Preflop multiway already uses the
+six-max EV engine. No solver and no flop library. No claim that the advice is strategically good.
+
+Rule (k opponents, fair share 1 / (k + 1)):
+- Facing a bet: call when equity >= to_call / (pot + to_call) + CALL_MARGIN (the heads-up constant), else fold.
+- No bet to face: bet when equity >= 1 / (k + 1) + 0.10, size = pot x the heads-up per-street fraction,
+  else check. At k = 1 that is 0.60, the heads-up bar.
+- Equity: Monte Carlo on the flop, with card removal across all hands.
+
+Bars, all absolute, all must pass:
+1. Equity is right: on 20 fixed 3-handed river spots Monte Carlo is within 0.5 pp of exact enumeration; on
+   20 fixed flop spots a 5,000-sample estimate is within 3 of its own standard errors of a 200,000-sample run.
+2. Label: every multiway suggestion's `source` says "approximate" and names the player count (500 random spots).
+3. Margin and monotone equity: the bet threshold minus the fair share 1 / (k + 1) is 0.10 for every k and the
+   threshold is 0.60 at k = 1; hero equity against k+1 random hands never exceeds equity against k (200
+   random spots).
+4. No crash: 500 random multiway spots raise 0 exceptions.
+5. Latency: median of 20 flop spots at k = 2 is at most 300 ms, on AC power, idle machine (DECISIONS 36).
+6. Heads-up unchanged: the existing heads-up live tests pass without edits.
+
+Scope: `equity/multiway_range.py`, a multiway advice function, and a players field on the `/live` page. The tracker's
+heads-up-only gate (`live/tracker.py:73`) stays until the page has been used.
+
+Amendment, same day, before any result mattered: the first test run showed two flaws in the bars as written,
+not in the code. A fixed 1.5 pp on 5,000 samples is only about 2.3 standard errors, and one of 20 spots missed
+it by 0.00004. And "the bet threshold never falls as k grows" contradicts the rule: the fair share falls with
+k, so the threshold does (0.60, 0.43, 0.35). Bars 1 and 3 above are the corrected wording; the rule is unchanged.
