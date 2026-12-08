@@ -152,6 +152,7 @@
     <div class="cards" id="cards"></div>
     <p class="warn hidden" id="note"></p>
     <div class="actions" id="actions"></div>
+    <p class="note">Keys: 1-9 choose an action, Enter or N for the next drill.</p>
     <details><summary>Assumed ranges</summary><pre id="ranges"></pre></details>
   </section>
 
@@ -172,6 +173,14 @@
     <h2>Session</h2>
     <div class="stats" id="stats"></div>
     <p class="note" id="misses"></p>
+  </section>
+
+  <section id="history" class="hidden">
+    <h2>All sessions</h2>
+    <p class="note" id="history-total"></p>
+    <table class="ev"><thead><tr><th>Day</th><th>Drills</th><th>Accuracy</th><th>bb lost</th></tr></thead>
+      <tbody id="history-days"></tbody></table>
+    <p class="note" id="history-weak"></p>
   </section>
   </div>
 </main>
@@ -283,9 +292,9 @@ function render(v) {
   $("note").textContent = v.note || "";
   $("note").classList.toggle("hidden", !v.note);
   $("ranges").textContent = v.ranges.join("\n");
-  $("actions").replaceChildren(...v.actions.map((a) => {
+  $("actions").replaceChildren(...v.actions.map((a, i) => {
     const b = document.createElement("button");
-    b.textContent = a.label;
+    b.textContent = `${i + 1}  ${a.label}`;
     b.disabled = !v.your_turn;
     b.onclick = () => { chosen = a.action; guarded(() => api("/api/act", { session, action: a.action })); };
     return b; }));
@@ -301,6 +310,39 @@ $("start").onclick = () => guarded(async () => {
   return api("/api/hand", { session });
 });
 $("next").onclick = () => guarded(() => api("/api/hand", { session }));
+
+async function loadHistory() {
+  try {
+    const h = await api("/api/history");
+    if (!h.drills) return;
+    $("history-total").textContent =
+      `${h.drills} drills, ${(100 * h.accuracy).toFixed(0)}% Best or Correct, ${h.bb_lost.toFixed(1)} bb lost.`;
+    $("history-days").replaceChildren(...h.recent_days.slice().reverse().map((d) => {
+      const tr = document.createElement("tr");
+      for (const v of [d.day, d.drills, (100 * d.accuracy).toFixed(0) + "%", d.bb_lost.toFixed(2)]) {
+        const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+      }
+      return tr; }));
+    $("history-weak").textContent = h.weakest_spots.length
+      ? "Weakest spots (3+ drills): " + h.weakest_spots.map(
+          (s) => `${s.spot} ${(100 * s.accuracy).toFixed(0)}% of ${s.drills}`).join("; ") + "."
+      : "";
+    $("history").classList.remove("hidden");
+  } catch (e) { /* history is optional */ }
+}
+loadHistory();
+
+// Keys: 1-9 pick the numbered action, Enter or N deals the next drill.
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || $("trainer-tab").classList.contains("hidden")) return;
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+  if (/^[1-9]$/.test(e.key)) {
+    const b = $("actions").children[Number(e.key) - 1];
+    if (b && !b.disabled) b.click();
+  } else if ((e.key === "Enter" || e.key.toLowerCase() === "n") && !$("result").classList.contains("hidden")) {
+    $("next").click();
+  }
+});
 
 function showTab(name) {
   for (const t of ["trainer", "review"]) {

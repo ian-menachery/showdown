@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlparse
 from showdown import lessons
 from showdown.bot.policy import LeducStrategy, PushFoldStrategy
 from showdown.bot.sessions import LeducSession, PlayError, PushFoldSession, SixmaxSession
+from showdown.history import history
 from showdown.sixmax_drill import LOG_DIR
 
 HOST = "127.0.0.1"
@@ -214,6 +215,8 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/summary":
             sid = parse_qs(url.query).get("session", [None])[0]
             self._dispatch(lambda: app.summary(sid))
+        elif url.path == "/api/history":
+            self._dispatch(lambda: history(app.log_dir))
         elif url.path == "/api/lesson":
             lesson_id = parse_qs(url.query).get("id", [None])[0]
             self._dispatch(lambda: lesson(lesson_id))
