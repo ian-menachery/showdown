@@ -1,7 +1,19 @@
 # showdown
 
-A heads-up poker lab in Python. One game ties it together: heads-up push/fold,
-at effective stacks from 1 to 20 big blinds.
+A poker lab in Python. It started as a heads-up push/fold solver and grew into a
+six-max preflop trainer and leak finder that runs in a local browser page.
+
+- **The trainer** (`showdown play`, page `/trainer`) deals six-max preflop spots against
+  player types (Nit, TAG, LAG, Maniac, Calling station and others), grades each answer from
+  Best to Blunder by EV lost, and explains why. Keys 1 to 9 pick an action. Missed spots
+  come back three drills later, and a history shows accuracy by day and by spot.
+- **The leak finder** reads a PokerStars export, grades a player's preflop decisions, lists
+  recurring leaks with lesson cards, and a button drills any leak.
+- **The base underneath:** a CFR solver proven on Kuhn and Leduc against OpenSpiel, an exact
+  equity engine, and heads-up push/fold solutions at every depth from 1 to 20 bb.
+
+The six-max engine is an EV calculator against assumed opponents, not a solver. What it can
+and cannot be trusted for is in [`docs/sixmax-preflop.md`](docs/sixmax-preflop.md).
 
 - **A CFR solver.** It was proven on Kuhn and Leduc against OpenSpiel, then used
   to solve push/fold at every depth.
@@ -13,9 +25,11 @@ at effective stacks from 1 to 20 big blinds.
   EV-adjusted results, and grades short heads-up hands against the solved
   strategy.
 
-**Status: Phases 1 to 7 done (2026-11-14). Gates A to F PASS.** Every number
-below comes from [`GATES.md`](GATES.md), which records each measurement against
-a bar set before the code existed (SCOPE, DECISIONS 11).
+**Status: active.** The table shows the first seven gates; [`GATES.md`](GATES.md) records
+every later one, including the six-max trainer's, and the ones that failed (Gate Z2's third
+bar is kept as a documented limit, DECISIONS 64). Every number below comes from GATES.md,
+which records each measurement against a bar set before the code existed (SCOPE,
+DECISIONS 11). What is planned is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 | Gate | What is checked against an outside answer | Headline result |
 |---|---|---|
@@ -83,10 +97,12 @@ The exact definitions are in DECISIONS 25 to 27.
 
 ## Start here
 
+0. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): one page on how the layers fit.
+
 1. [`SCOPE.md`](SCOPE.md): what is in and out, the borrow-vs-build table, the
    pre-registered gates, the phases, the open questions and the amendments
    log.
-2. [`DECISIONS.md`](DECISIONS.md): 27 numbered, settled decisions. Read them
+2. [`DECISIONS.md`](DECISIONS.md): 66 numbered, settled decisions. Read them
    before proposing anything they rule out.
 3. [`GATES.md`](GATES.md): every gate's measured numbers against its bar, and
    the commands that reproduce them.
@@ -133,10 +149,19 @@ src/showdown/
   equity/      cards and classes, ranges, exact, Monte Carlo, 169x169 matrix, multiway pots
   pushfold.py  push/fold solve, charts, closed forms, Gate D comparison
   sixmax.py    six-max preflop spots against assumed profiles (DECISIONS 53)
+  sixmax_drill.py, sixmax_review.py   the drill and the leak finder
+  history.py   progress across trainer sessions, from the drill logs in data/drills
+  lessons.py   the lesson cards the trainer and the leak finder show
+  preflop_model.py, preflop_fit.py   the heads-up preflop model for the live advisor
+  postflop/    postflop spots and the Rust solver bridge's Python side
+  live/        heads-up advisor: hand tracker, push/fold and turn/river advice, overlay
   engine/      pokerkit adapter: one heads-up push/fold hand
-  bot/         strategies and grading, play sessions, the 127.0.0.1 server and page
+  bot/         strategies and grading, play sessions, the 127.0.0.1 server and pages
   hh/          replay through pokerkit, stats, all-in EV, push/fold grading
-  cli.py       showdown solve | equity | matrix | pushfold | play | analyze
+  cli.py       showdown solve | equity | matrix | pushfold | play | analyze | sixmax | advise
+bridges/postflop/   Rust bridge to an AGPL postflop solver (own license, see its README)
+spikes/        one-off checks with their outputs
+docs/          plans, the review (docs/review-2026-12-07.md) and the roadmap
 data/preflop_169.npz         Monte Carlo matrix, Gate C evidence (DECISIONS 18)
 data/preflop_169_exact.npz   exact matrix, the push/fold payoffs (DECISIONS 21)
 data/pushfold.json           push/fold solutions at 1 to 20 bb (DECISIONS 22)
@@ -213,8 +238,10 @@ fails without them; it never skips.
 
 ## Not this
 
-Nothing here touches live play: no HUD, no overlay, no table reading, and no
-connection to any poker site (DECISIONS 9).
+No HUD, no connection to any poker site, and nothing that acts for you. `src/showdown/live`
+is a suggest-only advisor for friendly, disclosed practice games (DECISIONS 9 and 29): it
+is heads-up only and you feed it the hand; the screen reader was never built. It is not for
+real-money play.
 
 **Do not run showdown while a ClubWPT Gold client is open.** That includes the
 equity tool, the charts, the trainer and the analyzer. ClubWPT Gold's
