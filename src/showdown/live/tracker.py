@@ -88,6 +88,11 @@ class _Hand:
             for p in (0, 1)
         ]
         self.start = start
+        try:
+            make_combo(*parse_cards(frame.seats[frame.hero].cards))
+        except (TypeError, ValueError):
+            self.ignored = "hero cards not readable"
+            return
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             self.state = NoLimitTexasHoldem.create_state(
