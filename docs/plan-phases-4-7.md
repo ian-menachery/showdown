@@ -2,7 +2,7 @@
 
 # showdown: autonomous run, Phases 4 to 7
 
-Repo: `C:\Users\ianme\projects\showdown`. Push to `main`; `py gate.py` defines
+Repo: `~/projects/showdown`. Push to `main`; `py gate.py` defines
 done. Read SCOPE, DECISIONS, GATES and this plan before each phase.
 
 ## Context

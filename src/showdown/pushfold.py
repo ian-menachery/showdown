@@ -300,6 +300,10 @@ def chart(probs: np.ndarray) -> str:
         for col in range(13):
             p = float(probs[13 * row + col])
             pct = round(100 * p)
+            if p > 0 and pct == 0:
+                pct = 1  # a mixed class never reads as "never"
+            elif p < 1 and pct == 100:
+                pct = 99  # nor as "always"
             cells.append(f"{'.' if pct == 0 else pct:>4}")
         lines.append(f"  {labels[row]}  " + "".join(cells))
     return "\n".join(lines)

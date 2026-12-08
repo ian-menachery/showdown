@@ -170,3 +170,22 @@ def test_requests_are_checked(server) -> None:
     assert raw(server, "POST", "/api/session", token, depth)[0] == 400
     localhost = {**good, "Host": f"localhost:{server.port}"}
     assert raw(server, "GET", "/", localhost)[0] == 200
+
+
+@pytest.mark.parametrize("length", ["abc", "-1", "1.5"])
+def test_bad_content_length_is_a_400(server, length) -> None:
+    headers = {
+        "Host": f"127.0.0.1:{server.port}",
+        "X-Showdown-Token": server.app.token,
+        "Content-Length": length,
+    }
+    assert raw(server, "POST", "/api/session", headers)[0] == 400
+
+
+def test_old_sessions_are_evicted(monkeypatch) -> None:
+    monkeypatch.setattr("showdown.bot.server.MAX_SESSIONS", 3)
+    app = App(PushFoldStrategy.load(), LeducStrategy.load())
+    ids = [app.create({"game": "leduc"})["session"] for _ in range(5)]
+    assert len(app.sessions) == 3
+    assert set(app.sessions) == set(ids[-3:])
+    assert set(app.locks) == set(app.sessions)

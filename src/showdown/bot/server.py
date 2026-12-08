@@ -20,6 +20,8 @@ from showdown.sixmax_drill import LOG_DIR
 
 HOST = "127.0.0.1"
 MAX_BODY = 10_000
+MAX_SESSIONS = 200
+"""Oldest sessions are dropped past this, so memory stays bounded."""
 REVIEW_MAX_BODY = 20_000_000
 """The Review tab posts a whole hand-history file (DECISIONS 63)."""
 
@@ -79,6 +81,9 @@ class App:
         with self._lock:
             self.sessions[sid] = session
             self.locks[sid] = threading.Lock()
+            while len(self.sessions) > MAX_SESSIONS:  # dicts keep insertion order: drop the oldest
+                oldest = next(iter(self.sessions))
+                del self.sessions[oldest], self.locks[oldest]
         return {"session": sid, **session.view()}  # type: ignore[attr-defined]
 
     def _get(self, sid: object) -> tuple[object, threading.Lock]:
@@ -231,7 +236,13 @@ class Handler(BaseHTTPRequestHandler):
         if route is None:
             self._json(404, {"error": "not found"})
             return
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0:
+            self._json(400, {"error": "bad Content-Length"})
+            return
         if length > (REVIEW_MAX_BODY if path == "/api/review" else MAX_BODY):
             self._json(413, {"error": "request too large"})
             return

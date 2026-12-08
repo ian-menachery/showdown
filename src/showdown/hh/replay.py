@@ -56,6 +56,8 @@ class PlayerHand:
     first_preflop_allin: bool = False
     """Whether that first action put all of the player's chips in."""
     preflop_committed: float = 0.0
+    ante: float = 0.0
+    """The ante posted before the blinds; `preflop_committed` does not include it."""
 
 
 @dataclass
@@ -118,7 +120,8 @@ def replay(hh: HandHistory, source: str) -> HandRecord:
     names = list(hh.players) if hh.players else [f"p{i + 1}" for i in range(n)]
     if len(set(names)) != n:
         raise ReplayError("player names are not unique")
-    players = [PlayerHand(names[i], starting[i]) for i in range(n)]
+    antes = [float(a) for a in hh.antes] if hh.antes else [0.0] * n
+    players = [PlayerHand(names[i], starting[i], ante=antes[i]) for i in range(n)]
     blinds = [float(b) for b in hh.blinds_or_straddles]
     big_blind = max(blinds[:2]) if blinds else 0.0
     if big_blind <= 0:
@@ -241,5 +244,7 @@ def _preflop(p: PlayerHand, op, three_bet_spot: bool) -> str:
         p.three_bet = p.three_bet or three_bet_spot
     if p.first_preflop is None:
         p.first_preflop = kind
-        p.first_preflop_allin = kind in ("call", "raise") and p.preflop_committed >= p.starting
+        p.first_preflop_allin = (
+            kind in ("call", "raise") and p.preflop_committed >= p.starting - p.ante
+        )
     return kind
