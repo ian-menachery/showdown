@@ -114,6 +114,7 @@ class App:
     def advise(self, body: dict) -> dict:
         """The live advisor on one heads-up spot typed into the /live page (suggest-only)."""
         from showdown.live.advisor import Advisor
+        from showdown.live.explain import why
         from showdown.live.spot import Spot, SpotError
 
         def number(key: str, default: float | None = None) -> float | None:
@@ -143,12 +144,14 @@ class App:
             suggestion = self._advisor.suggest(spot)
         except (SpotError, ValueError, KeyError) as error:
             raise PlayError(f"bad spot: {error}") from None
-        return {"suggestion": suggestion.as_dict()}
+        line = why(suggestion, pot_bb=spot.pot_bb, to_call_bb=spot.to_call_bb)
+        return {"suggestion": suggestion.as_dict(), "why": line}
 
     def multiway(self, body: dict) -> dict:
         """Approximate postflop advice with 2 to 5 opponents, each on a top-N% range (DECISIONS 67)."""
         from showdown.equity.cards import make_combo, parse_cards
         from showdown.live.advisor import Advisor, top_range
+        from showdown.live.explain import why
         from showdown.live.multiway import advise_multiway
 
         try:
@@ -164,17 +167,20 @@ class App:
                 if self._advisor is None:
                     self._advisor = Advisor.load(log_path=None)
             combos = top_range(top, self._advisor.strategy.matrix)
+            pot = float(body.get("pot") or 0)
+            to_call = float(body.get("to_call") or 0)
             suggestion = advise_multiway(
                 make_combo(a, b),
                 board,
                 [combos] * opponents,
-                pot_bb=float(body.get("pot") or 0),
-                to_call_bb=float(body.get("to_call") or 0),
+                pot_bb=pot,
+                to_call_bb=to_call,
                 label=f"{opponents} opponents, each top {top:g}%",
             )
         except (ValueError, KeyError, TypeError) as error:
             raise PlayError(f"bad spot: {error}") from None
-        return {"suggestion": suggestion.as_dict()}
+        line = why(suggestion, pot_bb=pot, to_call_bb=to_call)
+        return {"suggestion": suggestion.as_dict(), "why": line}
 
     def sixmax(self, body: dict) -> dict:
         """One six-max preflop spot (unopened, limped or facing an open) against player types:

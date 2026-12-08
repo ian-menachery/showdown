@@ -194,3 +194,24 @@ def test_multiway_postflop_is_labelled_approximate(server) -> None:
 def test_multiway_bad_spots_are_a_400(server, body) -> None:
     status, data = _multiway(server, body)
     assert status == 400 and "error" in data
+
+
+def test_the_why_line_comes_with_postflop_advice(server) -> None:
+    status, data = _multiway(
+        server, {"hero": "AsAh", "board": "Ad7c2d", "opponents": "2", "pot": "10", "to_call": "5"}
+    )
+    assert (
+        status == 200 and "Facing 5 bb into 10" in data["why"] and data["why"].endswith("so call.")
+    )
+    status, data = _post(
+        server,
+        {
+            "hero": "AsAh",
+            "board": "Ad7c2d",
+            "seat": "sb",
+            "stack": "100",
+            "pot": "10",
+            "to_call": "0",
+        },
+    )
+    assert status == 200 and (data["why"] is None or data["why"].startswith("Nothing to call."))

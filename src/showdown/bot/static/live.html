@@ -138,17 +138,18 @@ async function advise() {
       body: JSON.stringify(body) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || response.statusText);
-    render(data.suggestion);
+    render(data.suggestion, data.why);
   } catch (e) {
     $("out").classList.add("hidden");
     $("error").textContent = e.message;
   }
 }
 
-function render(s) {
+function render(s, why) {
   const size = s.size_bb ? ` ${s.size_bb.toFixed(1)} bb` : "";
   $("head").textContent = s.action ? s.action.toUpperCase() + size : "No suggestion";
   const lines = [];
+  if (why) lines.push(why);
   if (s.evs) lines.push("EV (bb): " + Object.entries(s.evs).map(([k, v]) => `${k} ${v >= 0 ? "+" : ""}${v.toFixed(3)}`).join(", "));
   if (s.mix) lines.push("Mix: " + Object.entries(s.mix).filter(([, v]) => v >= 0.005).map(([k, v]) => `${k} ${(100 * v).toFixed(0)}%`).join(", "));
   if (s.equity !== null && s.equity !== undefined) {
@@ -209,7 +210,7 @@ $("w-go").onclick = async () => {
     $("w-out").textContent = [
       `${x.street}: ${x.action}${x.size_bb ? " " + x.size_bb + " bb" : ""}`,
       `equity ${(100 * x.equity).toFixed(1)}% (+/- ${(100 * x.se).toFixed(1)}), needs ${(100 * x.threshold).toFixed(1)}%`,
-      x.villain_range, x.source, ...x.notes].join("\n");
+      ...(data.why ? [data.why] : []), x.villain_range, x.source, ...x.notes].join("\n");
     $("w-out").classList.remove("hidden");
   } catch (e) {
     $("w-out").classList.add("hidden");
