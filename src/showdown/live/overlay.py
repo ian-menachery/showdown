@@ -30,6 +30,8 @@ def event_lines(event: Event) -> tuple[str, list[str], str]:
     if s.mix:
         lines.append("mix " + ", ".join(f"{k} {v:.0%}" for k, v in s.mix.items() if v >= 0.005))
     lines += [f"! {note}" for note in s.notes]
+    if d is not None and d.street != "preflop" and d.pot_type[1]:
+        lines.append(f"! {d.pot_type[1]}")  # a limped or 4-bet pot is read with default ranges
     if s.equity is not None:
         need = f" (need {s.threshold:.1%})" if s.threshold is not None else ""
         lines.append(f"equity {s.equity:.1%}{need}")

@@ -67,6 +67,14 @@ class NoSolve(Exception):
     """Why no live solve answers a spot; the equity helper answers instead."""
 
 
+def hero_column(node, hero_index: int) -> int:
+    """The node's strategy column for the hero's combo, or NoSolve if it is not exactly one."""
+    found = np.flatnonzero(node.index == hero_index)
+    if len(found) != 1:
+        raise NoSolve("the hero's hand is not in the solved range")
+    return int(found[0])
+
+
 def _paths() -> list[tuple[str, ...]]:
     """Every decision node a street's tree can have, by action labels (DECISIONS 47)."""
     out, frontier = [()], [()]
@@ -499,7 +507,7 @@ class LiveSolves:
         node = solved.nodes.get(walked.path)
         if node is None or node.seat != spot.seat:
             raise NoSolve(f"the {street} line left the solved tree")
-        (k,) = np.flatnonzero(node.index == narrow.INDEX[spot.hero])
+        k = hero_column(node, narrow.INDEX[spot.hero])
         row = node.strategy[:, k]
         names = [SHOWN[n] for n, _ in node.actions]
         mix = {names[i]: float(row[i]) for i in range(len(names))}
