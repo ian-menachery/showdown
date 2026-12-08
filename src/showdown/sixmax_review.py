@@ -488,10 +488,17 @@ def summarize_typed(decisions: list[Decision], players: dict[str, dict], player:
     groups: dict[tuple, list[Decision]] = {}
     for d in graded:
         if d.grade in LEAK_LABELS:
-            key = (d.family, d.seat, opponent_type(d), S.kind(d.action), S.kind(d.best))
+            key = (
+                d.family,
+                d.seat,
+                opponent_type(d),
+                S.kind(d.action),
+                S.kind(d.best),
+                d.limpers > 0,  # limped and unopened spots get different lesson cards
+            )
             groups.setdefault(key, []).append(d)
     leaks = []
-    for (family, seat, kind, answer, best), ds in groups.items():
+    for (family, seat, kind, answer, best, _limped), ds in groups.items():
         if len(ds) < LEAK_MIN:
             continue
         lesson = lessons.lesson_for(family, seat, ds[0].limpers, answer, best)

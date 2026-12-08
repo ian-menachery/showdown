@@ -211,6 +211,8 @@ def replay(hh: HandHistory, source: str) -> HandRecord:
         p.showdown = len(live) >= 2 and i in live
         p.won_at_showdown = p.showdown and p.received > 0
 
+    # By posted amount. A big blind shorter than the small blind is mislabelled (review
+    # 2026-12-07, finding 5): posting order is not seat order in pokerkit, so it is a known limit.
     small = min(posts, key=lambda s: posts[s]) if len(posts) >= 2 else None
     big = max(posts, key=lambda s: posts[s]) if len(posts) >= 2 else None
     return HandRecord(

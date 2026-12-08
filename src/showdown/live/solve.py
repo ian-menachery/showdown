@@ -401,7 +401,9 @@ class LiveSolves:
         with self._lock:
             found = self._futures.get(key)
             if found is not None:
-                return found
+                failed = found.done() and found.exception() is not None
+                if not failed or isinstance(found.exception(), NoSolve):
+                    return found  # a NoSolve is the answer; any other failure is tried again
             fut = Future()
             self._futures[key] = fut
             for old in list(self._futures)[: max(len(self._futures) - CACHE, 0)]:
