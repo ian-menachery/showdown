@@ -49,6 +49,7 @@ class App:
     sessions: dict[str, object] = field(default_factory=dict)
     locks: dict[str, threading.Lock] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
+    _advisor: object | None = None
 
     def create(self, body: dict) -> dict:
         seed = body.get("seed")
@@ -107,6 +108,40 @@ class App:
         session, lock = self._get(sid)
         with lock:
             return session.summary()  # type: ignore[attr-defined]
+
+    def advise(self, body: dict) -> dict:
+        """The live advisor on one heads-up spot typed into the /live page (suggest-only)."""
+        from showdown.live.advisor import Advisor
+        from showdown.live.spot import Spot, SpotError
+
+        def number(key: str, default: float | None = None) -> float | None:
+            raw = body.get(key)
+            if raw in (None, ""):
+                return default
+            try:
+                return float(raw)
+            except (TypeError, ValueError):
+                raise PlayError(f"{key} must be a number") from None
+
+        try:
+            spot = Spot.parse(
+                str(body.get("hero", "")),
+                str(body.get("board", "")),
+                seat=str(body.get("seat", "sb")),
+                effective_bb=number("stack", 100.0),
+                pot_bb=number("pot", 1.5),
+                to_call_bb=number("to_call", 0.0),
+                pot_type=str(body.get("pot_type", "srp")),
+                preflop=str(body.get("facing", "sb_first")),
+                villain_top=number("villain_top"),
+            )
+            with self._lock:
+                if self._advisor is None:
+                    self._advisor = Advisor.load(log_path=None)
+            suggestion = self._advisor.suggest(spot)
+        except (SpotError, ValueError, KeyError) as error:
+            raise PlayError(f"bad spot: {error}") from None
+        return {"suggestion": suggestion.as_dict()}
 
     def review(self, body: dict) -> dict:
         """The leak finder on a PokerStars export posted from the page, read in memory and
@@ -212,6 +247,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, page(app.token), "text/html; charset=utf-8")
         elif url.path == "/trainer":
             self._send(200, page(app.token, "trainer.html"), "text/html; charset=utf-8")
+        elif url.path == "/live":
+            self._send(200, page(app.token, "live.html"), "text/html; charset=utf-8")
         elif url.path == "/api/summary":
             sid = parse_qs(url.query).get("session", [None])[0]
             self._dispatch(lambda: app.summary(sid))
@@ -233,6 +270,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/hand": app.hand,
             "/api/act": app.act,
             "/api/review": app.review,
+            "/api/advise": app.advise,
         }
         path = urlparse(self.path).path
         route = routes.get(path)

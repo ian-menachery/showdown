@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="showdown-token" content="{{TOKEN}}">
+<title>showdown live</title>
+<style>
+  :root { --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dcdad4;
+          --accent: #1f6f5c; --accent-ink: #ffffff; --warn: #a2401f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151618; --panel: #1f2023; --ink: #ececee; --muted: #9a9aa2; --line: #34353a;
+            --accent: #4fb596; --accent-ink: #0d1412; --warn: #f08a65; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  .sub a { color: var(--accent); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+            padding: 14px 16px; margin-bottom: 14px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+       margin: 0 0 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+                  background: var(--bg); color: var(--ink); width: 130px; }
+  input.wide { width: 220px; }
+  button { font: inherit; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--accent);
+           background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  .head { font-size: 26px; font-weight: 700; margin: 0 0 6px; }
+  .note { color: var(--muted); font-size: 13px; }
+  .warn { color: var(--warn); font-size: 13px; margin: 4px 0; }
+  .error { color: var(--warn); min-height: 1.2em; margin: 6px 0 0; }
+  .hidden { display: none; }
+  ul { margin: 6px 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>showdown live</h1>
+  <p class="sub">Heads-up spot in, suggested action and reasoning out. Suggest-only, for friendly
+    practice games where everyone knows; never real money. <a href="/trainer">Trainer</a></p>
+
+  <section>
+    <h2>The spot</h2>
+    <div class="row">
+      <label>Your cards<input id="hero" class="wide" placeholder="AsKd" autocomplete="off"></label>
+      <label>Board<input id="board" class="wide" placeholder="Ts9s2d (blank preflop)" autocomplete="off"></label>
+      <label>Your seat
+        <select id="seat"><option value="sb">SB (button)</option><option value="bb">BB</option></select></label>
+      <label>Effective stack (bb)<input id="stack" type="number" step="any" value="100"></label>
+      <label>Pot (bb)<input id="pot" type="number" step="any" value="1.5"></label>
+      <label>To call (bb)<input id="to_call" type="number" step="any" value="0"></label>
+      <label>Preflop decision
+        <select id="facing">
+          <option value="sb_first">SB acts first</option>
+          <option value="bb_vs_raise">BB facing a raise</option>
+          <option value="sb_vs_3bet">SB facing a 3-bet</option>
+          <option value="bb_vs_4bet_jam">BB facing a 4-bet jam</option>
+          <option value="sb_vs_jam">SB facing a jam</option>
+          <option value="bb_vs_jam">BB facing a jam</option>
+          <option value="other">Other</option>
+        </select></label>
+      <label>Pot type (postflop)
+        <select id="pot_type"><option value="srp">Single-raised</option><option value="3bp">3-bet pot</option></select></label>
+      <label>Villain plays top % (optional)<input id="villain_top" type="number" step="any" placeholder="e.g. 30"></label>
+    </div>
+    <p class="error" id="error"></p>
+    <div class="row"><button id="go">Advise</button></div>
+  </section>
+
+  <section id="out" class="hidden">
+    <h2>Suggestion</h2>
+    <p class="head" id="head"></p>
+    <ul id="lines"></ul>
+    <p class="note" id="source"></p>
+  </section>
+</main>
+<script>
+const TOKEN = document.querySelector('meta[name="showdown-token"]').content;
+const $ = (id) => document.getElementById(id);
+
+async function advise() {
+  $("error").textContent = "";
+  const body = {};
+  for (const id of ["hero", "board", "seat", "stack", "pot", "to_call", "facing", "pot_type", "villain_top"]) {
+    body[id] = $(id).value;
+  }
+  try {
+    const response = await fetch("/api/advise", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Showdown-Token": TOKEN },
+      body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    render(data.suggestion);
+  } catch (e) {
+    $("out").classList.add("hidden");
+    $("error").textContent = e.message;
+  }
+}
+
+function render(s) {
+  const size = s.size_bb ? ` ${s.size_bb.toFixed(1)} bb` : "";
+  $("head").textContent = s.action ? s.action.toUpperCase() + size : "No suggestion";
+  const lines = [];
+  if (s.evs) lines.push("EV (bb): " + Object.entries(s.evs).map(([k, v]) => `${k} ${v >= 0 ? "+" : ""}${v.toFixed(3)}`).join(", "));
+  if (s.mix) lines.push("Mix: " + Object.entries(s.mix).filter(([, v]) => v >= 0.005).map(([k, v]) => `${k} ${(100 * v).toFixed(0)}%`).join(", "));
+  if (s.equity !== null && s.equity !== undefined) {
+    const se = s.se ? ` ± ${(100 * s.se).toFixed(1)}` : "";
+    const need = s.threshold !== null && s.threshold !== undefined ? ` (needs ${(100 * s.threshold).toFixed(1)}%)` : "";
+    lines.push(`Equity ${(100 * s.equity).toFixed(1)}%${se}${need}` + (s.villain_range ? ` vs ${s.villain_range}` : ""));
+  }
+  const items = lines.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; });
+  for (const n of s.notes || []) {
+    const li = document.createElement("li"); li.className = "warn"; li.textContent = "! " + n; items.push(li);
+  }
+  $("lines").replaceChildren(...items);
+  $("source").textContent = `${s.street}: ${s.source}; ${Math.round(s.elapsed_ms)} ms`;
+  $("out").classList.remove("hidden");
+}
+
+$("go").onclick = advise;
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.tagName !== "BUTTON") advise();
+});
+</script>
+</body>
+</html>
