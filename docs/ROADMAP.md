@@ -18,13 +18,18 @@ Also done (a52b24d): Goal 2 step 3 in part, a six-max preflop section on `/live`
 open, against player types, from the six-max engine; postflop multiway is still not covered), and review finding 6
 (the PokerStars parser now reads hand by hand; slow gates W and W2 pass).
 
-Blocked: Goal 3 step 6, postflop drills. The Rust solver bridge is not built (no `cargo` on this machine, no
-`bridges/postflop/target`) and there is no solved flop library (`data/library`, the overnight run of about 22,100
-flops, DECISIONS 40). Needs a Rust toolchain installed and hours of solving first; Ian's call.
+Also done (11d04cb, 2026-12-08): Goal 3 step 7 (CSV export; dark mode and a mobile layout already existed) and
+Goal 2 step 3 postflop part, approximate multiway advice on `/live` under the DECISIONS 67 gate (tracker unchanged).
+CI is green on GitHub (7 solver/display tests are skipped there). Review findings 14 to 19 are closed.
 
-Not started: Goal 1 step 6 to 7
-(screenshots, site write-up); Goal 3 steps 1 (Ian's try-out), 6 (postflop drills) and 7 (polish); Goal 2 steps 3
-to 4 (multiway, reasoning panel). Review findings still open: 6, 9, 10, 13 to 15, 17 to 19.
+Blocked: Goal 3 step 6, postflop drills. The Rust solver bridge is now built (the toolchain was installed, just not
+on PATH: `$env:USERPROFILE\.cargoin`), but there is no solved flop library (`data/library`, DECISIONS 40) and one
+flop takes over 10 minutes on battery. `showdown postflop library build` refuses to run off AC power, so it needs the
+laptop plugged in and ClubWPT Gold closed, then hours of solving; Ian's call.
+
+Not started: Goal 1 step 6 to 7 (site write-up); Goal 3 step 1 (Ian's try-out) and 6 (postflop drills); Goal 2
+step 3 tracker multiway and step 4 (reasoning panel). Review findings still open: 9 and 10 (poker math, need a
+pre-registered gate).
 
 ## Goal 1: impressive and reliable (about 14 h)
 
