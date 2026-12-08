@@ -12,6 +12,8 @@ six-max preflop trainer and leak finder that runs in a local browser page.
 - **The base underneath:** a CFR solver proven on Kuhn and Leduc against OpenSpiel, an exact
   equity engine, and heads-up push/fold solutions at every depth from 1 to 20 bb.
 
+![A drill, its graded answer, and the /live page, in six frames](docs/img/demo.gif)
+
 ![The trainer after a drill: seats and player types, the graded answer, EVs for every action, and the session summary](docs/img/trainer.png)
 
 `showdown play` also serves `/live`: type a heads-up spot, get the advisor's action and reasoning.
