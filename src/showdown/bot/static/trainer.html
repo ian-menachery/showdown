@@ -354,6 +354,17 @@ function showTab(name) {
 $("tab-trainer").onclick = () => showTab("trainer");
 $("tab-review").onclick = () => showTab("review");
 
+// Filters for the leak's spot (family, seat, opponent type), then a fresh session.
+function drillLeak(leak) {
+  showTab("trainer");
+  $("family").value = leak.family;
+  $("seat").value = leak.seat;
+  $("limpers").value = "any";
+  $("ante").value = "any";
+  $("type").value = leak.opponent_type;
+  $("start").click();
+}
+
 $("review-go").onclick = async () => {
   $("review-error").textContent = "";
   const file = $("review-file").files[0];
@@ -371,6 +382,10 @@ $("review-go").onclick = async () => {
         `${n + 1}. Lesson: ${leak.lesson.title} (${leak.count} hands, ${leak.bb_lost.toFixed(2)} bb)`;
       box.querySelector("p").textContent = leak.lesson.summary;
       box.querySelector(".note").textContent = leak.lesson.path;
+      const drill = document.createElement("button");
+      drill.textContent = "Drill this leak";
+      drill.onclick = () => drillLeak(leak);
+      box.appendChild(drill);
       return box; }));
     $("review-out").classList.remove("hidden");
   } catch (e) {
