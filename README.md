@@ -12,6 +12,13 @@ six-max preflop trainer and leak finder that runs in a local browser page.
 - **The base underneath:** a CFR solver proven on Kuhn and Leduc against OpenSpiel, an exact
   equity engine, and heads-up push/fold solutions at every depth from 1 to 20 bb.
 
+![The trainer after a drill: seats and player types, the graded answer, EVs for every action, and the session summary](docs/img/trainer.png)
+
+`showdown play` also serves `/live`: type a heads-up spot, get the advisor's action and reasoning.
+It is suggest-only and for friendly practice games.
+
+![The /live page suggesting a jam with AKo at 10 bb](docs/img/live.png)
+
 The six-max engine is an EV calculator against assumed opponents, not a solver. What it can
 and cannot be trusted for is in [`docs/sixmax-preflop.md`](docs/sixmax-preflop.md).
 
