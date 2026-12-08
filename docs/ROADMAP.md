@@ -10,11 +10,11 @@ Done and pushed (latest 2ae8bfb): Goal 1 steps 2 to 5 and 8 (bug fixes with test
 ARCHITECTURE.md, repo CLAUDE.md); Goal 3 steps 2 to 5 (keyboard shortcuts, all-sessions history, spaced
 repetition, "Drill this leak"); Goal 2 step 2 (live-path fixes).
 
-Written, not run and not committed (the working tree has them): the Goal 2 step 1 `/live` page
-(`bot/static/live.html`, `/api/advise`, `tests/test_live_page.py`). It waits on being run with ClubWPT Gold
-closed (DECISIONS 13).
+Also done (f3f0b49): Goal 2 step 1, the `/live` page (`bot/static/live.html`, `/api/advise`). Full suite
+594 passed, latency 213 ms. The latency test only failed while ClubWPT Gold was open and loading the machine;
+showdown must not run while that client is open (DECISIONS 13).
 
-Not started: Goal 1 steps 1 (green gate: the latency test fails while ClubWPT Gold loads the machine) and 6 to 7
+Not started: Goal 1 step 6 to 7
 (screenshots, site write-up); Goal 3 steps 1 (Ian's try-out), 6 (postflop drills) and 7 (polish); Goal 2 steps 3
 to 4 (multiway, reasoning panel). Review findings still open: 6, 9, 10, 13 to 15, 17 to 19.
 
