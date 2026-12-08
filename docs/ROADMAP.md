@@ -14,6 +14,14 @@ Also done (f3f0b49): Goal 2 step 1, the `/live` page (`bot/static/live.html`, `/
 594 passed, latency 213 ms. The latency test only failed while ClubWPT Gold was open and loading the machine;
 showdown must not run while that client is open (DECISIONS 13).
 
+Also done (a52b24d): Goal 2 step 3 in part, a six-max preflop section on `/live` (unopened, limped or facing an
+open, against player types, from the six-max engine; postflop multiway is still not covered), and review finding 6
+(the PokerStars parser now reads hand by hand; slow gates W and W2 pass).
+
+Blocked: Goal 3 step 6, postflop drills. The Rust solver bridge is not built (no `cargo` on this machine, no
+`bridges/postflop/target`) and there is no solved flop library (`data/library`, the overnight run of about 22,100
+flops, DECISIONS 40). Needs a Rust toolchain installed and hours of solving first; Ian's call.
+
 Not started: Goal 1 step 6 to 7
 (screenshots, site write-up); Goal 3 steps 1 (Ian's try-out), 6 (postflop drills) and 7 (polish); Goal 2 steps 3
 to 4 (multiway, reasoning panel). Review findings still open: 6, 9, 10, 13 to 15, 17 to 19.
