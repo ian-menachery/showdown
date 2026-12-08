@@ -11,7 +11,7 @@ import json
 import random
 import time
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -323,6 +323,13 @@ class _Drill:
     villain: str = ""
     """The push/fold villain's type."""
     seconds: float = 0.0
+    repeat: bool = False
+    """A drill dealt again because it was missed."""
+
+
+REPEAT_AFTER = 3
+"""A missed drill comes back this many drills later, until answered Best or Correct."""
+REPEAT_QUEUE_MAX = 10
 
 
 @dataclass
@@ -344,6 +351,8 @@ class SixmaxSession:
     rows: list[dict] = field(default_factory=list)
     _current: _Drill | None = None
     _result: dict | None = None
+    _missed: list[tuple[int, _Drill]] = field(default_factory=list)
+    """(drill number when due, drill) for each drill missed and not yet answered right."""
 
     def __post_init__(self) -> None:
         if not self.families or any(f not in FAMILIES for f in self.families):
@@ -393,6 +402,11 @@ class SixmaxSession:
         if self._current is not None and self._result is None:
             raise PlayError("answer the current drill first")
         start = time.perf_counter()
+        if self._missed and self._missed[0][0] <= self.drills + 1:
+            _, again = self._missed.pop(0)
+            self._current, self._result = replace(again, repeat=True), None
+            self.drills += 1
+            return self.view()
         family = self.families[self.rng.integers(len(self.families))]
         if family == "sixmax":
             drill = self.trainer.next()
@@ -435,6 +449,8 @@ class SixmaxSession:
         with self.log_path.open("a", encoding="utf-8", newline="\n") as log:
             log.write(json.dumps(row) + "\n")
         self.rows.append(row)
+        if result["label"] not in ("Best", "Correct") and len(self._missed) < REPEAT_QUEUE_MAX:
+            self._missed.append((self.drills + REPEAT_AFTER, c))
         return self.view()
 
     def _grade_sixmax(self, c: _Drill, action: str, cls: int) -> dict:
@@ -584,6 +600,7 @@ class SixmaxSession:
         view: dict = {
             "game": "trainer",
             "drill": self.drills,
+            "repeat": c.repeat,
             "family": c.family,
             "family_name": FAMILY_NAMES[c.family],
             "cards": [card_str(x) for x in c.combo],

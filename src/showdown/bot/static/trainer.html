@@ -287,7 +287,8 @@ function render(v) {
   $("family-name").textContent = `Drill ${v.drill}: ${v.family_name}`;
   renderSeats(v.seats);
   $("trait").textContent = "Click a type badge to see its trait card.";
-  $("headline").textContent = v.headline + ` Pot ${v.pot} bb.`;
+  $("headline").textContent = (v.repeat ? "Repeat of a spot you missed. " : "") +
+    v.headline + ` Pot ${v.pot} bb.`;
   $("cards").replaceChildren(...v.cards.map(card));
   $("note").textContent = v.note || "";
   $("note").classList.toggle("hidden", !v.note);

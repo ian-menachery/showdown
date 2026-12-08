@@ -24,6 +24,25 @@ def _session(strategy, tmp_path, **kw) -> SixmaxSession:
     return SixmaxSession(strategy, samples=1_500, log_dir=tmp_path, **kw)
 
 
+def test_missed_drills_come_back(strategy, tmp_path) -> None:
+    """Spaced repetition: a missed drill is dealt again 3 drills later, flagged as a repeat,
+    until it is answered Best or Correct."""
+    s = _session(strategy, tmp_path, families=("sixmax",), seed=4)
+    missed, missed_at, repeats = None, 0, {}
+    for n in range(1, 13):
+        v = s.new_hand()
+        if v["repeat"]:
+            repeats[n] = v["cards"]
+        else:
+            assert n not in repeats
+        r = s.act(v["actions"][-1]["action"])["result"]  # the last (boldest) action
+        if missed is None and r["label"] not in ("Best", "Correct"):
+            missed, missed_at = v, n
+    assert missed is not None, "the seeded run must miss at least one drill"
+    assert repeats[missed_at + 3] == missed["cards"]
+    assert all(n >= 4 for n in repeats)
+
+
 @pytest.mark.parametrize("family", ["sixmax", "open", "pushfold"])
 def test_each_family_deals_grades_and_logs(strategy, tmp_path, family) -> None:
     s = _session(strategy, tmp_path, families=(family,), seed=4)
