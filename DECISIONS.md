@@ -4760,3 +4760,17 @@ matches GitHub, and the merged `claude/*` branches are gone.
 - **Rules out:** new trainer steps, gates or tuning before that review.
 - **Resume:** the trainer try-out (50 drills, plus 5 hands per top leak from his own PokerStars
   export) is the first step back. Notes are in `~/projects/ideas/lists/parked.md`.
+
+### 66. Un-parked (2026-12-07)
+
+Ian reopened Showdown on purpose. DECISION 65's park is lifted. The review is in
+`docs/review-2026-12-07.md` and the roadmap in `docs/ROADMAP.md`.
+
+- **Ian's picks (2026-12-07):** Goal 1 in full (gate, bug fixes, CI, README, screenshots, ARCHITECTURE);
+  Goal 3 trainer: shortcuts, saved progress, spaced repetition, leaks page, postflop drills; Goal 2:
+  a manual-entry heads-up `/live` page with the live-path fixes, then multiway and six-max advice.
+  No screen reader.
+- **Live assistant is for friendly practice games only:** play money or a disclosed game, suggest-only,
+  never ClubWPT or a real-money site (DECISIONS 9, 13, 29).
+- **Rules kept:** reproduce before fixing; pre-registered gates for model changes; no tuning after results.
+- **Supersedes:** 65's "rules out new trainer steps, gates or tuning".

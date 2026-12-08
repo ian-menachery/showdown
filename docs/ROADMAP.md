@@ -1,0 +1,84 @@
+# Showdown roadmap, 2026-12-07
+
+Showdown is reopened on purpose (Ian, 2026-12-07); the park in DECISIONS 65 is lifted once he ticks the
+logging item. Findings referenced by number are in [`review-2026-12-07.md`](review-2026-12-07.md).
+Hours are focused work. Nothing here starts until Ian picks.
+
+## Goal 1: impressive and reliable (about 14 h)
+
+1. Make `py gate.py` green: rerun the latency test on an idle machine; bisect if it still fails (1 h).
+2. Fix the review's real bugs, each reproduced first with a failing test: antes in all-in detection (1),
+   Content-Length guard (4), session cap (3), parse-stops-after-bad-hand (6), chart rounding (7),
+   live pot-type warning (2), NoSolve escape (11) (3 h).
+3. Remove the personal path in `docs/plan-phases-4-7.md`; delete the two dead functions (0.5 h).
+4. Add CI (GitHub Actions running ruff and the fast suite; slow gates stay local) (1 h).
+5. README rewrite in Ian's voice: lead with the trainer, a screenshot and a short GIF of a drill, current
+   gate table, fixed layout block, limits, "friendly games only" note. Add a one-page ARCHITECTURE.md
+   so DECISIONS (246 KB) is reference, not the entry point (3 h).
+6. Screenshots and a 30 s demo recording of `/trainer` and the Review tab (1.5 h).
+7. Optional: update the portfolio case study (draft exists in `~/projects/site`, branch
+   `claude/showdown-trainer-copy`) (1 h, Ian's OK needed).
+8. Add a CLAUDE.md for the repo: how to run, the gate, the pre-registration rules (0.5 h).
+
+Open questions: is a CI badge wanted on a public repo; keep `.claude/launch.json` tracked?
+
+## Goal 2: real-time assistant for friendly practice games (about 20 to 30 h; Ian decides how far)
+
+For friendly practice games only: play money or a disclosed game, every player knows, suggest-only, never
+automated clicks, never a real-money site, never ClubWPT (DECISIONS 9, 13, 29; SCOPE A6). The README's
+"Not this" section must be reworded to match.
+
+What exists: a hand tracker, replayed state and legal actions, heads-up push/fold and model charts,
+turn and river solves through the Rust bridge (6 s and 3 s timeouts), a flop equity heuristic, a JSONL
+hand log. What is missing: any input path (`live/reader.py` was never built) and anything beyond
+heads-up. The advisor latency also needs the Goal 1 step 1 answer.
+
+Ordered plan:
+1. Manual-entry input, no screen reading: a `/live` page where Ian taps hole cards, board, and each
+   action as it happens, and gets action, size and reasoning back. Reuses the tracker and advisor. (6 h)
+2. Fix the live path's gaps first: pot-type warning shown, NoSolve fallback, retry of timed-out
+   solves, tolerate a bad frame (review 2, 11 to 13) (2 h).
+3. Multiway and six-max: route 3+ players through the six-max EV engine for preflop, equity
+   heuristic postflop, with a visible "approximate" label. The tracker's heads-up-only gate
+   (`live/tracker.py:73`) is the blocker. (8 h)
+4. Reasoning panel: why this action (equity, pot odds, range assumption, player type), plus the hand
+   log feeding the Review tab afterwards. (4 h)
+5. Optional later: screen reader for a Poker Now window (spike S1, 8 to 12 h, fragile, terms of service
+   issue noted in DECISIONS 29). Not recommended before step 1 is used for a few real sessions.
+
+Honest feasibility: preflop advice is solid; postflop beyond turn and river is a heuristic, and
+multiway is approximate. It is a study-quality assistant, not a solver at the table.
+
+Open questions: which site or app do the friends use (Poker Now, in person, a self-hosted table);
+heads-up only or full ring; is manual entry fast enough at the table, or is screen reading required?
+
+## Goal 3: training mode with a full UI (about 16 h)
+
+Today: `/trainer` has seat, limper, ante and type filters, a drill, Best-to-Blunder grading with a
+"why", a misses-by-spot summary and a Review tab. Missing (from the review): keyboard shortcuts,
+per-drill history, streaks, resuming past sessions, filtering by leak, spaced repetition of missed spots,
+export, and the never-done own-hands try-out.
+
+Ordered plan:
+1. Try-out first: Ian does the 50 drills and 5 hands per top leak from his own export, and notes what
+   felt off. This decides the rest. (Ian's time, about 1.5 h)
+2. Keyboard shortcuts and a cleaner drill layout (call, raise, fold, next) (2 h).
+3. Persisted progress: store drill results per player (local file under `data/drills`), show history and
+   accuracy by spot and by leak over time (4 h).
+4. Spaced repetition: missed spots come back more often until answered right twice (3 h).
+5. Leaks page: ranked leaks from Review with the lesson card, a "drill this leak" button that
+   filters drills to it (4 h).
+6. Postflop drills from the existing postflop library, heads-up flops first (6 h, optional).
+7. Polish: mobile layout, dark mode follows system, export results to CSV (1.5 h).
+
+Open questions: what to measure as "improving" (accuracy, EV lost per drill); are postflop drills worth it
+before the live assistant exists; what counts as done for step 1.
+
+## Order and totals
+
+Goal 1 steps 1 to 4 first (about 5.5 h), then Goal 3 steps 1 to 5 (the try-out shows what is useful),
+then Goal 1 steps 5 to 8, then Goal 2 step 1 to 2 as a test of how useful live advice is. Total for
+everything marked required: about 40 h; with optional items about 55 h.
+
+Rules kept: reproduce before fixing, no tuning after results (DECISIONS 11), a pre-registered gate for
+each model change, commit only Showdown paths, no force-push.
