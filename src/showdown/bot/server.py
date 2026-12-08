@@ -21,6 +21,8 @@ from showdown.sixmax_drill import LOG_DIR
 
 HOST = "127.0.0.1"
 MAX_BODY = 10_000
+SIXMAX_SAMPLES = 10_000
+"""Monte Carlo samples for one six-max spot typed into /live (the CLI's default is 40,000)."""
 MAX_SESSIONS = 200
 """Oldest sessions are dropped past this, so memory stays bounded."""
 REVIEW_MAX_BODY = 20_000_000
@@ -142,6 +144,35 @@ class App:
         except (SpotError, ValueError, KeyError) as error:
             raise PlayError(f"bad spot: {error}") from None
         return {"suggestion": suggestion.as_dict()}
+
+    def sixmax(self, body: dict) -> dict:
+        """One six-max preflop spot (unopened, limped or facing an open) against player types:
+        the engine's text answer, as `showdown sixmax` prints it (suggest-only)."""
+        from showdown import sixmax as S
+
+        try:
+            ante = float(body.get("ante") or 0.0)
+            opener = str(body.get("opener") or "").upper()
+            hand = S.parse_hand(str(body.get("hand", "")))
+            types = S.load_types()
+            table = str(body.get("table_type") or "standard")
+            seat = str(body.get("seat", "")).upper()
+            if opener:
+                op = S.opener(opener, str(body.get("opener_type") or "standard"), types=types)
+                size = float(body.get("open") or 2.5)
+                spot = S.OpenSpot(seat, op, size, ante)
+                p = S.compose("standard", table, types=types)
+                answer = S.answer(spot, p, hand, samples=SIXMAX_SAMPLES, seed=0)
+                lines = S.describe_open(spot, p.for_seat(op.seat), answer.hand, types[op.kind].name)
+            else:
+                spot = S.Spot(seat, int(body.get("limpers") or 0), ante)
+                limp = str(body.get("limpers_type") or "standard")
+                p = S.compose(limp, table, types=types).for_seat(spot.seat)
+                answer = S.answer(spot, p, hand, samples=SIXMAX_SAMPLES, seed=0)
+                lines = S.describe_spot(spot, p, answer.hand)
+        except (ValueError, KeyError, TypeError) as error:
+            raise PlayError(f"bad spot: {error}") from None
+        return {"lines": lines + [""] + S.describe_answer(answer, SIXMAX_SAMPLES, 0)}
 
     def review(self, body: dict) -> dict:
         """The leak finder on a PokerStars export posted from the page, read in memory and
@@ -271,6 +302,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/act": app.act,
             "/api/review": app.review,
             "/api/advise": app.advise,
+            "/api/sixmax": app.sixmax,
         }
         path = urlparse(self.path).path
         route = routes.get(path)

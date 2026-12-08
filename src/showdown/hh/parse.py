@@ -6,6 +6,7 @@ Nothing is dropped silently (Gate F).
 
 from __future__ import annotations
 
+import re
 import warnings
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -69,27 +70,24 @@ def parse_pokerstars(text: str, path: str) -> ParseReport:
     """PokerStars text already in memory (the play page's Review tab, DECISIONS 63)."""
     text = text.lstrip("﻿").replace("\r\n", "\n")
     report = ParseReport()
-    parser = PokerStarsParser()
-    histories = []
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        generator = parser(text)
-        while True:
-            try:
-                histories.append(next(generator))
-            except StopIteration as stop:
-                found = stop.value or 0
-                break
-            except Exception as error:  # a malformed hand: counted, then stop reading
-                report.failures.append((f"{path}#?", f"could not parse: {error}"))
-                found = len(histories) + 1
-                break
-    report.found = max(found, len(histories))
-    skipped = report.found - len(histories) - len(report.failures)
-    for k in range(skipped):
-        report.failures.append((f"{path}#skipped{k + 1}", "pokerkit's parser skipped it"))
-    for k, hh in enumerate(histories):
-        _replay_into(report, hh, f"{path}#{k + 1}")
+    # One hand at a time, so a malformed hand is one counted failure and the rest still load.
+    blocks = [
+        b for b in re.split(r"\n\s*\n(?=PokerStars )", text) if b.lstrip().startswith("PokerStars")
+    ]
+    for k, block in enumerate(blocks, 1):
+        report.found += 1
+        source = f"{path}#{k}"
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                histories = list(PokerStarsParser()(block.strip() + "\n"))
+        except Exception as error:  # pokerkit raises several types on malformed hands
+            report.failures.append((source, f"could not parse: {error}"))
+            continue
+        if len(histories) != 1:
+            report.failures.append((source, "pokerkit's parser skipped it"))
+            continue
+        _replay_into(report, histories[0], source)
     return report
 
 

@@ -95,6 +95,54 @@ def test_bad_spots_are_a_400(server, body) -> None:
     assert status == 400 and "error" in data
 
 
+def _sixmax(srv, body):
+    request = urllib.request.Request(
+        srv.url.rstrip("/") + "/api/sixmax",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "X-Showdown-Token": srv.app.token},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read())
+
+
+def test_sixmax_unopened_and_limped(server) -> None:
+    status, data = _sixmax(
+        server,
+        {"hand": "A5s", "seat": "BTN", "limpers": "2", "ante": "0.5", "limpers_type": "station"},
+    )
+    assert status == 200
+    text = "\n".join(data["lines"])
+    assert "BTN with A5s" in text and "EV" in text
+
+
+def test_sixmax_facing_an_open(server) -> None:
+    status, data = _sixmax(
+        server,
+        {"hand": "KJo", "seat": "BB", "opener": "HJ", "open": "2.5", "opener_type": "lag"},
+    )
+    assert status == 200
+    assert "BB with KJo" in data["lines"][0]  # the hand's name, not an index
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"hand": "", "seat": "BTN"},
+        {"hand": "A5s", "seat": "MP"},
+        {"hand": "A5s", "seat": "BB", "opener": "BB"},
+        {"hand": "A5s", "seat": "BTN", "limpers": "9"},
+        {"hand": "A5s", "seat": "BTN", "table_type": "whale"},
+    ],
+)
+def test_sixmax_bad_spots_are_a_400(server, body) -> None:
+    status, data = _sixmax(server, body)
+    assert status == 400 and "error" in data
+
+
 def test_advise_needs_the_token(server) -> None:
     conn = http.client.HTTPConnection("127.0.0.1", server.port)
     conn.request("POST", "/api/advise", body=b"{}", headers={"Host": f"127.0.0.1:{server.port}"})

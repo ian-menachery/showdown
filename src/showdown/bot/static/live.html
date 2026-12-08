@@ -36,6 +36,7 @@
   .error { color: var(--warn); min-height: 1.2em; margin: 6px 0 0; }
   .hidden { display: none; }
   ul { margin: 6px 0; padding-left: 18px; }
+  pre { white-space: pre-wrap; font: 13px/1.4 ui-monospace, Consolas, monospace; margin: 10px 0 0; }
 </style>
 </head>
 <body>
@@ -77,6 +78,30 @@
     <p class="head" id="head"></p>
     <ul id="lines"></ul>
     <p class="note" id="source"></p>
+  </section>
+
+  <section>
+    <h2>Six-max preflop (more than two players)</h2>
+    <p class="note">Unopened, limped, or facing one open raise, at 100 bb, against the player types you pick.
+      An EV calculator against assumed opponents, not a solver.</p>
+    <div class="row">
+      <label>Your hand<input id="m-hand" placeholder="A5s or As5s" autocomplete="off"></label>
+      <label>Your seat
+        <select id="m-seat"><option>UTG</option><option>HJ</option><option>CO</option>
+          <option selected>BTN</option><option>SB</option><option>BB</option></select></label>
+      <label>Facing an open from
+        <select id="m-opener"><option value="">nobody (unopened or limped)</option>
+          <option>UTG</option><option>HJ</option><option>CO</option><option>BTN</option><option>SB</option></select></label>
+      <label>Open size (bb)<select id="m-open"><option>2.5</option><option>3</option></select></label>
+      <label>Limpers (if no open)<select id="m-limpers"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+      <label>Ante<select id="m-ante"><option value="0">none</option><option value="0.5">0.5 bb</option></select></label>
+      <label>Opener type<select class="types" id="m-opener_type"></select></label>
+      <label>Limpers type<select class="types" id="m-limpers_type"></select></label>
+      <label>Table type<select class="types" id="m-table_type"></select></label>
+    </div>
+    <p class="error" id="m-error"></p>
+    <div class="row"><button id="m-go">Evaluate</button></div>
+    <pre id="m-out" class="hidden"></pre>
   </section>
 </main>
 <script>
@@ -123,9 +148,39 @@ function render(s) {
   $("out").classList.remove("hidden");
 }
 
+for (const [value, name] of [["standard", "Standard"], ["nit", "Nit"], ["tag", "TAG"], ["lag", "LAG"],
+    ["maniac", "Maniac"], ["weak-tight", "Weak-tight rec"], ["station", "Calling station"]]) {
+  for (const select of document.querySelectorAll("select.types")) {
+    const option = document.createElement("option");
+    option.value = value; option.textContent = name; select.appendChild(option);
+  }
+}
+
+$("m-go").onclick = async () => {
+  $("m-error").textContent = "";
+  const body = {};
+  for (const id of ["hand", "seat", "opener", "open", "limpers", "ante", "opener_type", "limpers_type", "table_type"]) {
+    body[id] = $("m-" + id).value;
+  }
+  try {
+    const response = await fetch("/api/sixmax", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Showdown-Token": TOKEN },
+      body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    $("m-out").textContent = data.lines.join("\n");
+    $("m-out").classList.remove("hidden");
+  } catch (e) {
+    $("m-out").classList.add("hidden");
+    $("m-error").textContent = e.message;
+  }
+};
+
 $("go").onclick = advise;
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && e.target.tagName !== "BUTTON") advise();
+  if (e.key !== "Enter" || e.target.tagName === "BUTTON") return;
+  if (e.target.id.startsWith("m-")) $("m-go").click(); else advise();
 });
 </script>
 </body>
