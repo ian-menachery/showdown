@@ -181,6 +181,7 @@
     <table class="ev"><thead><tr><th>Day</th><th>Drills</th><th>Accuracy</th><th>bb lost</th></tr></thead>
       <tbody id="history-days"></tbody></table>
     <p class="note" id="history-weak"></p>
+    <p class="note"><a id="history-csv" download="showdown-history.csv">Download as CSV</a></p>
   </section>
   </div>
 </main>
@@ -328,6 +329,10 @@ async function loadHistory() {
       ? "Weakest spots (3+ drills): " + h.weakest_spots.map(
           (s) => `${s.spot} ${(100 * s.accuracy).toFixed(0)}% of ${s.drills}`).join("; ") + "."
       : "";
+    const rows = [["day", "drills", "accuracy", "bb_lost"], ...h.recent_days.map(
+      (d) => [d.day, d.drills, d.accuracy.toFixed(3), d.bb_lost.toFixed(2)])];
+    $("history-csv").href = "data:text/csv;charset=utf-8," +
+      encodeURIComponent(rows.map((r) => r.join(",")).join("\n") + "\n");
     $("history").classList.remove("hidden");
   } catch (e) { /* history is optional */ }
 }
