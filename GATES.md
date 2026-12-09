@@ -1882,3 +1882,63 @@ and calls 21.2%. Against a BTN raise: SB and BB 12.8% and 3.3%; the straddle 11.
 ```
 .venv\Scripts\python -m pytest tests/test_sixmax_baseline.py tests/test_clubwpt_format.py tests/test_clubwpt_format_slow.py -m "slow or not slow" -rsx
 ```
+
+## Gate CW2: the price-scaled ClubWPT defence: FAIL, bars 3 and 5 (2026-12-09)
+
+Evidence:
+- `tests/test_clubwpt_price.py` (fast suite): bar 2;
+- `tests/test_clubwpt_price_slow.py` (`-m "slow or not slow"`): bars 3 and 5;
+- `tests/test_sixmax_baseline.py`, `tests/test_clubwpt_format.py` and the rest of the fast suite:
+  bars 1 and 4, and 72o at UTG from bar 3;
+- the code at the commit that adds this entry.
+
+**History:**
+- The bars were pre-registered in DECISIONS 71 at e8bf1b2, before any code.
+- The tests were written first. All 8 fast ones failed (no `price_ratio`, `seat_profile` or pin).
+- The hand check before scoring: 72o folds unopened at LJ, CO and BTN at both depths, each open
+  at least 0.8 str worse than the fold. AA opens to 4 at all three, at +16.4 to +17.8 str at 50
+  and +29.7 to +32.0 at 100. That is large, but the engine has always paid AA well: six-max's AA
+  is +15.5 to +20.8 bb at 100 bb, and Gate CW's AA in the CO is +19.8 str at 100. The actions are
+  plausible, so the gate was scored.
+- Gate CW2 was scored once, on AC power with ClubWPT closed: 22 s for the two slow files. Gate
+  CW's four pinned sweeps xfailed as recorded. One AA sweep was then re-read, with the code
+  unchanged, to list every spot (the scored run's output was cut short).
+
+| Bar | Measured | Bar | Result |
+|---|---|---|---|
+| 1 Six-max unchanged | The 50 seeded answers match the baseline to the last bit; the fast suite passes with no existing test edited: 663 passed (655 and bar 2's 8), coverage 95.9% | bit-identical; no edits | PASS |
+| 2 The rule | r = (3.3 / 6.3) / (1.5 / 4.5) within 1e-12, and 1 for six-max. The closed form holds for the default table and the drills' types (fish, station and weak-tight limpers, the pool table) at every spot's defence seat, and in a capped case; the opener is priced for its 4 drawn types at all 7 seats; `deal()` and the trainer use one priced profile, squeeze ranges included; the pin restores Gate CW's rates, and its sweeps still xfail | to 1e-12 | PASS |
+| 3 Known answers | AA raises in 73 of 81 spots at 50 and 68 of 81 at 100. 72o folds UTG at both depths. Share opened, UTG to BTN: 0.071, 0.119, 0.202, 0.219, 0.098 at 50; 0.066, 0.119, 0.198, 0.217, 0.090 at 100 | AA raises everywhere; 72o folds UTG; the share rises seat by seat | **FAIL** |
+| 4 Format bars | DECISIONS 70 bars (b), (c), (e) and (f) pass by their tests, unedited | as Gate CW | PASS |
+| 5 Plausible widths | UTG opens 7.1% at 50 and 6.6% at 100; the BTN 9.8% and 9.0% | UTG 8–30%, BTN 25–75% | **FAIL** |
+
+AA calls instead of raising here. At 50: LJ vs UTG (3 and 4), HJ vs UTG 3, CO vs HJ 3, BTN vs CO
+(3 and 4), SB vs BTN (3 and 4). At 100, the same and HJ vs UTG 4, HJ vs LJ 3, CO vs LJ (3 and 4) and
+CO vs HJ 4. The call beats the best raise by 0.12 to 1.47 str at 50 and by 0.26 to 4.75 at 100.
+
+**Not a bug.** The rates are the rule's closed form (bar 2). The causes are in the engine's own
+numbers:
+- **The BTN opens 9 to 10%.** The straddle plays the BB chart's rates against the BTN times r, so
+  it continues 84.5% (calls 67.3%, 3-bets 17.2%). The SB and BB each 3-bet 20.1%. Someone 3-bets
+  the BTN 47% of the time, and the three together continue 91%. Against an open to 2.5 into 3.3,
+  pot odds ask them for 57%. Scaling a share that is already wide by r over-defends.
+- **UTG opens about 7%.** Seven players are behind it, and someone 3-bets 52% of the time: the
+  four non-blinds 10.1% each, the SB and BB 11.5%, the straddle 7.2%.
+- **AA flats more often than in Gate CW** (8 and 13 spots, against 1 and 4). Squeeze shares grew
+  by r, and in the engine a squeezer stacks off its whole squeeze range. Calling to invite that
+  squeeze beats a 3-bet that folds most hands out. Gate CW's flats had the same cause.
+
+**After the FAIL:** the result stands, and the bars are unchanged. Gate CW2's three sweeps are
+strict xfails. Under DECISIONS 71 the study tools keep waiting. The priced defence stays the
+CLUBWPT8 default (DECISIONS 71, decided without Ian, reversible). The choice between another fix
+with its own gate and a documented limit goes to Ian through the master session.
+
+**Reported, not gated:** the default table's priced rates. Against a UTG raise, each player
+behind 3-bets 10.1% and calls 6.5%; the SB and BB 3-bet 11.5% and never call; the straddle
+3-bets 7.2% and calls 33.3%. Against a BTN raise, the SB and BB 3-bet 20.1% and call 5.1%; the
+straddle 3-bets 17.2% and calls 67.3%. A limper facing an iso folds 17.5%.
+
+**Rerun** (about 40 seconds):
+```
+.venv\Scripts\python -m pytest tests/test_sixmax_baseline.py tests/test_clubwpt_price.py tests/test_clubwpt_price_slow.py tests/test_clubwpt_format_slow.py -m "slow or not slow" -rsx
+```

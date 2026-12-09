@@ -4936,3 +4936,8 @@ UTG and a BTN raise.
 
 **Rules out:** tuning r, the caps or which shares scale after results; any change to six-max; editing Gate CW's
 record.
+
+The result is in GATES.md (Gate CW2): bars 1, 2 and 4 PASS, bars 3 and 5 FAIL. The study tools keep waiting.
+**Decided without Ian**, reversible: the priced defence stays the CLUBWPT8 default, so Gate CW2's record reproduces
+as committed. No page reaches CLUBWPT8 yet, and `PRICE_DEFENCE = False` restores Gate CW's model. The next choice
+(another fix with its own gate, or a documented limit) is Ian's.

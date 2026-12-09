@@ -73,6 +73,10 @@ GATED_OPENER_SLOPE = True
 """Gates Z, U and W2 were scored with it falling at standard's players-behind slope."""
 GATED_STANDARD_LIMPERS = "regular"
 """Gates M2 and K were scored with the standard profile's limpers from regular (DECISIONS 57)."""
+PRICE_DEFENCE = True
+"""DECISIONS 71: off six-max, shares that continue against a raise scale with the dead money."""
+GATED_PRICE_DEFENCE = False
+"""Gate CW was scored with six-max's fixed shares in CLUBWPT8 (DECISIONS 70)."""
 R_BAND = (-0.1, 0.0, 0.1)
 FOLD_BAND = (-0.10, 0.0, 0.10)
 NOISE_SE = 3.0
@@ -470,6 +474,35 @@ BB's rates. Open widths are assumed for a straddled 8-max table."""
 FORMATS = {f.name: f for f in (SIXMAX, CLUBWPT8)}
 
 
+def price_ratio(fmt: Format) -> float:
+    """r = MDF_fmt / MDF_ref, MDF = D / (D + 3) with D the chips in before anyone acts;
+    six-max is the reference, 1 at every ante (DECISIONS 71)."""
+    if fmt is SIXMAX or not PRICE_DEFENCE:
+        return 1.0
+    d = len(fmt.seats) * fmt.antes[0] + fmt.posted
+    return (d / (d + 3.0)) / (SIXMAX.posted / (SIXMAX.posted + 3.0))
+
+
+def _priced(t: float, c: float, r: float) -> tuple[float, float]:
+    """A (re-raise, call) pair facing a raise, times r and capped (DECISIONS 71)."""
+    t = min(1.0, r * t)
+    return t, min(1.0 - t, r * c)
+
+
+def seat_profile(profile: Profile, spot: Spot | OpenSpot) -> Profile:
+    """The rates the opponents play in `spot`: the raiser seat's chart (DECISIONS 54), and off
+    six-max every share that continues against a raise times `price_ratio` (DECISIONS 71)."""
+    p = profile.for_seat(spot.defence_seat)
+    r = price_ratio(spot.fmt)
+    if r == 1.0:
+        return p
+    rates = {}
+    for t, c in CAPS[:3]:
+        rates[t], rates[c] = _priced(getattr(p, t), getattr(p, c), r)
+    go = min(1.0, r * (1.0 - p.iso_fold))
+    return replace(p, iso_fold=1.0 - go, iso_reraise=min(go, r * p.iso_reraise), **rates)
+
+
 # --- spots and deals ------------------------------------------------------------
 
 
@@ -590,6 +623,8 @@ def opener(
     ratio = {} if kind == "standard" else (types or load_types())[kind].ratio
     four_bet = min(1.0, OPENER_4BET * ratio.get("opener_4bet", 1.0))
     call = min(1.0 - four_bet, OPENER_CALL * ratio.get("opener_call", 1.0))
+    if (r := price_ratio(fmt)) != 1.0:
+        four_bet, call = _priced(four_bet, call, r)
     width = min(1.0, fmt.open_width[seat] * ratio.get("open_raise", 1.0))
     slope = (profiles or load_profiles())["standard"].behind_slope if OPENER_SLOPE else 0.0
     return Opener(seat, kind, width, four_bet, call, slope)
@@ -692,7 +727,7 @@ def _deal_hands(weights: list[np.ndarray], n: int, rng: np.random.Generator) -> 
 
 
 def deal(spot: Spot | OpenSpot, profile: Profile, *, samples: int = SAMPLES, seed: int = 0) -> Deal:
-    profile = profile.for_seat(spot.defence_seat)
+    profile = seat_profile(profile, spot)
     name = profile.deal_name or profile.name
     key = [seed, spot.fmt.seats.index(spot.seat), spot.limpers, zlib.crc32(name.encode())]
     rng = np.random.default_rng(key + list(spot.key_extra))

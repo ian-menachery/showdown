@@ -33,8 +33,10 @@ Also done (2026-12-09): Goal 2 step 4 in part (a plain "why" line on `/live`) an
 Also done (2026-12-09): the ClubWPT trainer's first step, a table `Format` for the six-max engine (`CLUBWPT8`, 50 or
 100 straddles) and the pool profile (`data/clubwpt_pool.json`). Gate CW (DECISIONS 70): bars (a), (b), (c), (e) and
 (f) pass, bar (d) fails. The players behind don't defend wider for 3.3 straddles of dead money, so the engine opens
-almost every hand from LJ to CO. The study tools (page choice, sheet, warm-up) wait for Ian: a fix with its own gate,
-or a documented limit (GATES.md).
+almost every hand from LJ to CO. Ian chose a fix: Gate CW2 (DECISIONS 71) scaled every defence share by the price
+(r = 1.57). Bars 1, 2 and 4 pass and bars 3 and 5 fail: the BTN opens about 10%, UTG about 7%, and AA flats an open in 8
+of 81 spots at 50 deep and 13 at 100. The study tools (page choice, sheet, warm-up) still wait for Ian: another fix
+with its own gate, or a documented limit (GATES.md).
 
 Not started: Goal 1 step 6 to 7 (site write-up); Goal 3 step 1 (Ian's try-out); Goal 2
 step 3 tracker multiway and step 4 (reasoning panel). Review findings still open: 9 and 10 (poker math, need a

@@ -126,7 +126,7 @@ class Trainer:
             d = S.deal(spot, profile, samples=self.samples)
             self._deals[key] = (d, copy.deepcopy(d.rng.bit_generator.state))
         d, state = self._deals[key]
-        seat_profile = profile.for_seat(spot.defence_seat)
+        seat_profile = S.seat_profile(profile, spot)
         fresh = replace(d, spot=spot, profile=seat_profile, rng=np.random.default_rng())
         fresh.rng.bit_generator.state = copy.deepcopy(state)
         return fresh

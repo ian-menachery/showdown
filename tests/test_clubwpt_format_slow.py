@@ -22,6 +22,11 @@ def pool() -> C.Pool:
     return C.load_pool()
 
 
+@pytest.fixture(autouse=True)
+def gate_cw_model(monkeypatch) -> None:
+    monkeypatch.setattr(S, "PRICE_DEFENCE", S.GATED_PRICE_DEFENCE)  # fixed shares (DECISIONS 71)
+
+
 @pytest.mark.xfail(
     strict=True,
     reason="Gate CW bar (d) FAIL (GATES.md, 2026-12-09): AA calls LJ vs UTG's 3x open at 50; at "
