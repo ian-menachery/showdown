@@ -12,7 +12,8 @@ trainer, leak finder, live advisor (heads-up, not wired to any screen reader). A
 
 ## Rules
 - Read `DECISIONS.md` before proposing anything; do not change a settled decision without a new entry.
-- Model changes get a pre-registered gate (DECISIONS 11) and no tuning after results.
+- Model changes get a pre-registered gate (DECISIONS 11) and no tuning after results. Check a fix's spec on
+  paper against the engine's numbers before registering it, and take a paper fail to Ian.
 - Bugs: write a failing test first, then fix.
 - The live assistant is for friendly practice games only: suggest-only, disclosed, never a real-money
   site, never ClubWPT (DECISIONS 9, 13, 29).
