@@ -112,3 +112,13 @@ everything marked required: about 40 h; with optional items about 55 h.
 
 Rules kept: reproduce before fixing, no tuning after results (DECISIONS 11), a pre-registered gate for
 each model change, commit only Showdown paths, no force-push.
+
+## Future options (Ian, 2026-12-09; ideas, not tasks)
+
+- Use Showdown to improve Ian's own play and make money. The first step is the ClubWPT preflop trainer
+  (`docs/plan-clubwpt-trainer.md`), which is study-only away from the table (DECISIONS 69).
+- Publish a paid online trainer: each user enters their own game parameters (stakes, straddle, antes, table size,
+  stacks, the pool they face) and gets drills fitted to their situation, with an LLM explaining spots and a
+  text-to-speech layer.
+
+Nothing here is started. Each needs its own plan and DECISIONS entry first.
