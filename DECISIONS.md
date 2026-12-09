@@ -4999,3 +4999,8 @@ resulting rates.
 
 **Rules out:** tuning f, the split or the defender sets after results; any change to six-max; editing Gate CW's or
 Gate CW2's record; a third fix without asking Ian.
+
+**Amendment, 2026-12-09, decided without Ian before any code or test run.** Bar 2's "at least one capped case"
+cannot occur. When the fold share is above 0, λ reaches its target before any share reaches 1: at λ = 1 / max k
+the product is already 0, below f times the fold share. The caps stay in the rule as a guard. In place of the
+capped case, bar 2 checks that λk < 1 for every defender in the 81 spots. Nothing else changes.
