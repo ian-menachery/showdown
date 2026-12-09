@@ -1,0 +1,37 @@
+{
+  "decision": "DECISIONS 69, 70",
+  "format": "clubwpt8",
+  "source": "Ian's description of the ClubWPT Gold pool (2026-12-09). The player types are the ones fitted on 2009 PokerStars six-max hands (DECISIONS 60): another site, not ClubWPT. Nothing here is measured on ClubWPT.",
+  "pool": {
+    "open_sizes": [3, 4],
+    "squeeze_sizes": [5, 6],
+    "note": "Opens are 3x the straddle most often, sometimes 4x; squeezes go to 5x or 6x. About 2 fish per table, who limp and then call raises, call opens too wide, rarely 3-bet and never fold postflop; the regulars are more solid."
+  },
+  "mixes": {
+    "pool": {
+      "name": "ClubWPT pool",
+      "weights": {"station": 1, "weak-tight": 1, "standard": 3, "tag": 3},
+      "tell": "The default table: 2 fish (a calling station and a weak-tight rec) and 6 regulars (standard and TAG) out of 8, their rates averaged."
+    },
+    "fish": {
+      "name": "Fish",
+      "weights": {"station": 1, "weak-tight": 1},
+      "tell": "A calling station and a weak-tight rec, averaged: they limp, call raises after limping, call opens too wide and rarely 3-bet."
+    }
+  },
+  "default": {"limpers": "fish", "table": "pool", "opener": "pool"},
+  "draws": {
+    "limpers": {"station": 1, "weak-tight": 1},
+    "table": {"pool": 1},
+    "opener": {"standard": 3, "tag": 3, "station": 1, "weak-tight": 1}
+  },
+  "tells": {
+    "standard": "Opens 3x, wider from late seats; defends the straddle like a modern chart; folds to a 3-bet without a strong hand.",
+    "nit": "Plays very few hands, mostly raises from early seats; a call or a 3-bet from them means a premium.",
+    "tag": "Opens tight early and wide on the button; 3-bets in position; doesn't limp.",
+    "lag": "Opens and 3-bets wide, most of all from late seats; calls 3-bets often.",
+    "maniac": "Raises and re-raises a large share of hands; squeezes big over limps and calls.",
+    "weak-tight": "Plays few hands and limps many of them; folds to a raise unless strong; rarely 3-bets.",
+    "station": "Limps a lot, then calls the raise; calls opens with wide hands; rarely 3-bets; doesn't fold after the flop."
+  }
+}

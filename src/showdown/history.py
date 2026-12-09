@@ -16,10 +16,11 @@ def _spot_name(row: dict) -> str:
         return spot_name(row["spot"], row["node"])
     if row["family"] == "pushfold":
         return f"push/fold {row['seat']}"
+    club = f"ClubWPT {row['stack']:g} str " if row.get("format") == "clubwpt8" else ""
     if row["family"] == "open":
-        return f"{row['seat']} vs {row['opener']} open"
+        return f"{club}{row['seat']} vs {row['opener']} open"
     k = row["limpers"]
-    return f"{row['seat']}, " + (f"{k} limper{'s' * (k != 1)}" if k else "unopened")
+    return f"{club}{row['seat']}, " + (f"{k} limper{'s' * (k != 1)}" if k else "unopened")
 
 
 def _rows(log_dir: Path) -> list[dict]:

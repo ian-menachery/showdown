@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from showdown import lessons
+from showdown import clubwpt, lessons
 from showdown import sixmax as S
 from showdown import sixmax_drill as D
 from showdown.bot.policy import Grade, LeducStrategy, PushFoldStrategy, act
@@ -340,6 +340,10 @@ class _Drill:
 REPEAT_AFTER = 3
 """A missed drill comes back this many drills later, until answered Best or Correct."""
 REPEAT_QUEUE_MAX = 10
+CLUB_FAMILY_NAMES = {
+    "sixmax": "ClubWPT 8-max, unopened or limped",
+    "open": "ClubWPT 8-max, facing an open",
+}
 
 
 @dataclass
@@ -357,6 +361,10 @@ class SixmaxSession:
     seed: int = 0
     log_dir: Path = D.LOG_DIR
     samples: int = S.SAMPLES
+    fmt: str = "sixmax"
+    """The table format (DECISIONS 70): sixmax, or clubwpt8 (ClubWPT Gold, DECISIONS 69)."""
+    stack: float | None = None
+    """clubwpt8's depth in straddles, 50 or 100; None draws one per drill."""
     drills: int = 0
     rows: list[dict] = field(default_factory=list)
     _current: _Drill | None = None
@@ -365,31 +373,40 @@ class SixmaxSession:
     """(drill number when due, drill) for each drill missed and not yet answered right."""
 
     def __post_init__(self) -> None:
-        if not self.families or any(f not in FAMILIES for f in self.families):
+        if self.fmt not in S.FORMATS:
+            raise PlayError("format must be " + " or ".join(S.FORMATS))
+        f = self.format = S.FORMATS[self.fmt]
+        self.pool = clubwpt.load_pool() if f is S.CLUBWPT8 else None
+        kinds = tuple(self.pool.types) if self.pool else S.TYPE_KEYS
+        if not self.families or any(fam not in FAMILIES for fam in self.families):
             raise PlayError("family must be sixmax, open or pushfold")
-        if self.seat is not None and self.seat not in S.SEATS:
-            raise PlayError("seat must be UTG, HJ, CO, BTN, SB or BB")
+        if self.seat is not None and self.seat not in f.seats:
+            raise PlayError(f"seat must be {', '.join(f.seats[:-1])} or {f.seats[-1]}")
         if self.limpers is not None and not 0 <= self.limpers <= 3:
             raise PlayError("limpers must be 0 to 3")
-        if self.ante is not None and self.ante not in D.ANTES:
-            raise PlayError("ante must be 0 or 0.5")
-        if self.kind is not None and self.kind not in S.TYPE_KEYS:
-            raise PlayError("type must be one of " + ", ".join(S.TYPE_KEYS))
+        if self.ante is not None and self.ante not in f.antes:
+            raise PlayError("ante must be " + " or ".join(f"{a:g}" for a in f.antes))
+        if self.stack is not None and self.stack not in f.stacks:
+            raise PlayError("stack must be " + " or ".join(f"{s:g}" for s in f.stacks))
+        if self.kind is not None and self.kind not in kinds:
+            raise PlayError("type must be one of " + ", ".join(kinds))
         shapes = tuple(
-            (s, k) for s, k in D.SHAPES if self.seat in (None, s) and self.limpers in (None, k)
+            (s, k) for s, k in f.shapes() if self.seat in (None, s) and self.limpers in (None, k)
         )
-        pairs = tuple(p for p in D.OPEN_PAIRS if self.seat in (None, p[0]))
+        pairs = tuple(p for p in f.open_pairs() if self.seat in (None, p[0]))
         usable = {
             "sixmax": bool(shapes),
             "open": bool(pairs) and self.limpers in (None, 0),
-            "pushfold": self.seat in (None, "SB", "BB") and self.limpers in (None, 0),
+            "pushfold": f is S.SIXMAX
+            and self.seat in (None, "SB", "BB")
+            and self.limpers in (None, 0),
         }
-        self.families = tuple(f for f in self.families if usable[f])
+        self.families = tuple(fam for fam in self.families if usable[fam])
         if not self.families:
             raise PlayError("no drill fits these filters")
         k = self.kind
         self.trainer = D.Trainer(
-            S.load_profiles()["standard"],
+            self.pool.default_profile() if self.pool else S.load_profiles()["standard"],
             ante=self.ante,
             samples=self.samples,
             seed=self.seed,
@@ -397,8 +414,11 @@ class SixmaxSession:
             limpers_type=k,
             table_type=k,
             opener_type=k,
-            shapes=shapes or D.SHAPES,
-            pairs=pairs or D.OPEN_PAIRS,
+            shapes=shapes or f.shapes(),
+            pairs=pairs or f.open_pairs(),
+            fmt=f,
+            stack=self.stack,
+            pool=self.pool,
         )
         self.types = self.trainer._types
         self.rng = np.random.default_rng([self.seed, 62])
@@ -467,15 +487,14 @@ class SixmaxSession:
         a, spot, d = c.drill.answer, c.spot, c.drill
         g = S.grade(a, action, spot.pot)
         if c.family == "open":
-            std_spot = S.OpenSpot(
-                spot.seat, self.trainer.opener(spot.opener.seat, "standard"), spot.size, spot.ante
-            )
+            std_spot = replace(spot, opener=self.trainer.opener(spot.opener.seat, "standard"))
             limpers = 0
         else:
             std_spot, limpers = spot, spot.limpers
         std = self.trainer.answer(std_spot, self.trainer.compose("standard", "standard"), cls)
         std_ev = float(std.ev[std.actions.index(std.best)])
-        lesson = lessons.lesson_for(c.family, spot.seat, limpers, S.kind(action), S.kind(a.best))
+        seat = "BB" if spot.seat == spot.fmt.option else spot.seat  # the option, for the lesson
+        lesson = lessons.lesson_for(c.family, seat, limpers, S.kind(action), S.kind(a.best))
         return {
             "label": g.label,
             "lost": g.lost,
@@ -487,7 +506,8 @@ class SixmaxSession:
                 for n, e in zip(a.actions, a.ev, strict=True)
             ],
             "why": S.why(d.deal, d.table, cls, a, action),
-            "standard": f"Against a standard player you'd {std.best} ({std_ev:+.2f} bb).",
+            "standard": f"Against a standard player you'd {std.best} "
+            f"({std_ev:+.2f} {spot.fmt.unit}).",
             "band": S.band_note(a),
             "lesson": lessons.card(lesson),
         }
@@ -545,6 +565,8 @@ class SixmaxSession:
             row |= {"seat": spot.hero.upper(), "depth": spot.depth, "villain_type": c.villain}
         else:
             row |= {"seat": spot.seat, "ante": spot.ante, "table_type": c.drill.table_type}
+            if self.pool is not None:
+                row |= {"format": self.fmt, "stack": spot.stack}
             if c.family == "open":
                 row |= {
                     "opener": spot.opener.seat,
@@ -593,26 +615,32 @@ class SixmaxSession:
                 else:
                     roles[seat] = ("behind", drill.table_type)
         out = []
-        for seat in S.SEATS:
+        for seat in self.format.seats:
             role, kind = roles.get(seat, ("folded", None))
             entry = {"seat": seat, "role": role}
             if kind:
                 t = self.types[kind]
-                entry |= {"type": kind, "type_name": t.name, "card": S.type_card(t)}
+                card = self.pool.type_card(kind) if self.pool else S.type_card(t)
+                entry |= {"type": kind, "type_name": t.name, "card": card}
             out.append(entry)
         return out
 
     def view(self) -> dict:
         c = self._current
+        club = {"unit": self.format.unit}
+        if self.pool is not None:
+            club["limits"] = clubwpt.LIMITS
         if c is None:
-            return {"game": "trainer", "summary": self.summary()}
+            return {"game": "trainer", "summary": self.summary(), **club}
         hand = CLASS_NAMES[class_of(c.combo)]
+        names = CLUB_FAMILY_NAMES if self.pool else FAMILY_NAMES
         view: dict = {
             "game": "trainer",
+            **club,
             "drill": self.drills,
             "repeat": c.repeat,
             "family": c.family,
-            "family_name": FAMILY_NAMES[c.family],
+            "family_name": names[c.family],
             "cards": [card_str(x) for x in c.combo],
             "hand": hand,
             "seats": self._seats(),
@@ -641,7 +669,9 @@ class SixmaxSession:
                 view["note"] = GATE_Z_NOTE
             else:
                 lines = S.describe_spot(spot, drill.profile, hand)
-            view |= {"headline": lines[0], "pot": spot.pot, "ranges": lines[1:]}
+            if self.pool is not None:
+                lines.insert(2, f"Player types {clubwpt.SOURCE}; the pool mix is Ian's notes.")
+            view |= {"headline": lines[0], "pot": round(spot.pot, 2), "ranges": lines[1:]}
         if self._result is not None:
             view["result"] = self._result
         return view
@@ -652,10 +682,11 @@ def _spot_name(row: dict) -> str:
         return postflop_spot_name(row["spot"], row["node"])
     if row["family"] == "pushfold":
         return f"push/fold {row['seat']}"
+    club = f"ClubWPT {row['stack']:g} str " if row.get("format") == "clubwpt8" else ""
     if row["family"] == "open":
-        return f"{row['seat']} vs {row['opener']} open"
+        return f"{club}{row['seat']} vs {row['opener']} open"
     k = row["limpers"]
-    return f"{row['seat']}, " + (f"{k} limper{'s' * (k != 1)}" if k else "unopened")
+    return f"{club}{row['seat']}, " + (f"{k} limper{'s' * (k != 1)}" if k else "unopened")
 
 
 @dataclass

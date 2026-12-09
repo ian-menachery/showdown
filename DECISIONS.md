@@ -4867,3 +4867,15 @@ Bars, all must pass:
 
 Not claimed: that the answers are solved or right for ClubWPT's real pool. Postflop is still R × equity × pot, with
 R fitted on 100 bb six-max data, so it is labelled an assumption at 50 straddles deep.
+
+**Amendment, 2026-12-09, decided without Ian before the first test run.** The entry names nine seats for an
+8-max table, and its own bar (b) (3.3 posted) holds only with eight players: 1.7 in posts plus 8 × 0.2 in antes.
+The straddle is posted from the seat that would be UTG, so the first to act is the old UTG+1. The seats are UTG,
+LJ, HJ, CO, BTN, SB, BB, STR: MP is dropped, and BTN, CO, HJ and LJ keep their usual names counting back from the
+button. No bar changes. These assumptions of the `Format` were also decided without Ian, and are reversible:
+- the SB and BB (posts 0.2 and 0.5) play six-max's SB rates when they face a bet, and the straddle plays the BB's;
+- a LJ raiser is defended like six-max's UTG in the DECISIONS 54 chart, and a BB raiser like the SB;
+- assumed regular open widths: UTG 13%, LJ 16%, HJ 19%, CO 27%, BTN 45%, SB 30%, BB 40%.
+
+The result is in GATES.md (Gate CW): bars (a), (b), (c), (e) and (f) PASS, bar (d) FAILS. Under DECISIONS 11 the
+study tools wait for Ian's choice between a fix with its own gate and a documented limit.

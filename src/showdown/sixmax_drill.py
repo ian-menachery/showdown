@@ -89,7 +89,13 @@ class Trainer:
         opener_type: str | None = None,
         shapes: tuple = SHAPES,
         pairs: tuple = OPEN_PAIRS,
+        fmt: S.Format = S.SIXMAX,
+        stack: float | None = None,
+        pool=None,
     ) -> None:
+        """`fmt`, `stack` and `pool` (a `clubwpt.Pool`) set another table format: a stack of
+        None draws one of the format's depths per drill, and the pool's types and draws
+        replace the six-max ones."""
         self.profile = profile
         self.ante = ante
         self.samples = samples
@@ -98,12 +104,13 @@ class Trainer:
         self.limpers_type, self.table_type = limpers_type, table_type
         self.opener_type = opener_type
         self.shapes, self.pairs = shapes, pairs
+        self.fmt, self.stack, self.pool = fmt, stack, pool
         self._deals: dict[tuple, tuple[S.Deal, dict]] = {}
         self._profiles: dict[tuple[str, str], S.Profile] = {}
         self.last: Drill | None = None
         if types:
-            self._base = S.load_profiles()
-            self._types = S.load_types()
+            self._base = pool.profiles if pool else S.load_profiles()
+            self._types = pool.types if pool else S.load_types()
 
     def compose(self, limpers: str, table: str) -> S.Profile:
         if (limpers, table) not in self._profiles:
@@ -131,29 +138,46 @@ class Trainer:
         )
 
     def opener(self, seat: str, kind: str) -> S.Opener:
-        return S.opener(seat, kind, profiles=self._base, types=self._types)
+        return S.opener(seat, kind, profiles=self._base, types=self._types, fmt=self.fmt)
 
-    def _draw_type(self, fixed: str | None) -> str:
-        return fixed or S.TYPE_KEYS[self.rng.integers(len(S.TYPE_KEYS))]
+    def _draw_type(self, fixed: str | None, role: str) -> str:
+        if fixed:
+            return fixed
+        if self.pool is None:
+            return S.TYPE_KEYS[self.rng.integers(len(S.TYPE_KEYS))]
+        weights = self.pool.draws[role]
+        keys = list(weights)
+        p = np.array([weights[k] for k in keys], dtype=float)
+        return keys[self.rng.choice(len(keys), p=p / p.sum())]
+
+    def _ante(self) -> float:
+        return self.ante if self.ante is not None else float(self.rng.choice(self.fmt.antes))
+
+    def _stack(self) -> float:
+        if self.stack is not None or len(self.fmt.stacks) == 1:
+            return self.stack or self.fmt.stacks[0]
+        return float(self.fmt.stacks[self.rng.integers(len(self.fmt.stacks))])
 
     def next(self) -> Drill:
         seat, k = self.shapes[self.rng.integers(len(self.shapes))]
-        ante = self.ante if self.ante is not None else float(self.rng.choice(ANTES))
-        spot = S.Spot(seat, k, ante)
+        spot = S.Spot(seat, k, self._ante(), fmt=self.fmt, stack=self._stack())
         profile, lt, tt = self.profile, None, None
         if self.types:
-            lt, tt = self._draw_type(self.limpers_type), self._draw_type(self.table_type)
+            lt = self._draw_type(self.limpers_type, "limpers")
+            tt = self._draw_type(self.table_type, "table")
             profile = self.compose(lt, tt)
         return self._hand(spot, profile, lt, tt)
 
     def next_open(self) -> Drill:
         """A drill facing one open raise (DECISIONS 61): needs `types`."""
         hero, seat = self.pairs[self.rng.integers(len(self.pairs))]
-        size = S.OPEN_SIZES[self.rng.integers(len(S.OPEN_SIZES))]
-        ante = self.ante if self.ante is not None else float(self.rng.choice(ANTES))
-        ot, tt = self._draw_type(self.opener_type), self._draw_type(self.table_type)
-        spot = S.OpenSpot(hero, self.opener(seat, ot), size, ante)
-        return self._hand(spot, self.compose("standard", tt), None, tt, ot)
+        size = self.fmt.open_sizes[self.rng.integers(len(self.fmt.open_sizes))]
+        ante, stack = self._ante(), self._stack()
+        ot = self._draw_type(self.opener_type, "opener")
+        tt = self._draw_type(self.table_type, "table")
+        spot = S.OpenSpot(hero, self.opener(seat, ot), size, ante, fmt=self.fmt, stack=stack)
+        limpers = "standard" if self.pool is None else self.pool.default["limpers"]
+        return self._hand(spot, self.compose(limpers, tt), None, tt, ot)
 
     def _hand(self, spot, profile, lt, tt, ot=None) -> Drill:
         table = S.outcome_table(self._deal(spot, profile))

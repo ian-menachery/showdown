@@ -3,7 +3,9 @@
 A spot is the hero's seat, k limpers ahead (0 to 3), 100 bb stacks, blinds 0.5/1 and an
 ante from every player. The opponents follow one profile: a limp range, and how often each
 kind of player folds, calls or re-raises. This is a best response to those assumptions,
-not a solver. Postflop is valued as R × equity × pot, never played.
+not a solver. Postflop is valued as R × equity × pot, never played. A `Format` sets the seats,
+posts, ante and depth (DECISIONS 70): `SIXMAX` is the default, `CLUBWPT8` is ClubWPT Gold's
+8-max straddled game, counted in straddles.
 
 How the EV is estimated:
 - Each deal gives every opponent a hand from its range (the whole set redrawn if two share
@@ -364,7 +366,117 @@ def type_card(t: PlayerType) -> str:
     )
 
 
+# --- table formats (DECISIONS 70) ------------------------------------------------------
+
+OPEN_WIDTH = {"UTG": 0.15, "HJ": 0.19, "CO": 0.27, "BTN": 0.45, "SB": 0.40}
+"""Assumed modern 100 bb open widths by seat, times the opener type's open-raise ratio."""
+OPEN_SIZES = (2.5, 3.0)
+
+
+@dataclass(frozen=True, eq=False)
+class Format:
+    """A table's seats, posts and depth. Chips count in the biggest post: the bb in six-max,
+    the straddle in CLUBWPT8. Compared by identity: the formats are the module's constants."""
+
+    name: str
+    seats: tuple[str, ...]
+    """Preflop order. The last seat posts the most and has the option."""
+    postflop: dict
+    """Seat -> its place in the postflop order, 0 first."""
+    posts: dict
+    """Seat -> chips posted before anyone acts, the ante aside."""
+    kinds: dict
+    """Poster -> the rates it plays with: "SB" (folds, completes or raises) or "BB" (the option)."""
+    max_limpers: dict
+    open_width: dict
+    """Opener seat -> its assumed open share, times the opener type's ratio (DECISIONS 61)."""
+    open_sizes: tuple[float, ...]
+    antes: tuple[float, ...]
+    stacks: tuple[float, ...]
+    unit: str
+    label: str
+    chart_seat: dict = field(default_factory=dict)
+    """Raiser seat -> the six-max seat whose defence chart applies (DECISIONS 54); else itself."""
+
+    @property
+    def option(self) -> str:
+        return self.seats[-1]
+
+    @property
+    def limp(self) -> float:
+        return self.posts[self.option]
+
+    @property
+    def posted(self) -> float:
+        return sum(self.posts.values())
+
+    def shapes(self) -> tuple[tuple[str, int], ...]:
+        """(seat, limpers ahead) of every unopened or limped spot; the option needs a limper."""
+        return tuple(
+            (seat, k)
+            for seat, most in self.max_limpers.items()
+            for k in range(1 if seat == self.option else 0, most + 1)
+        )
+
+    def open_pairs(self) -> tuple[tuple[str, str], ...]:
+        """(hero, opener) facing one open raise."""
+        return tuple(
+            (hero, seat)
+            for seat in self.open_width
+            for hero in self.seats[self.seats.index(seat) + 1 :]
+        )
+
+
+SIXMAX = Format(
+    name="sixmax",
+    seats=SEATS,
+    postflop=POSTFLOP,
+    posts=BLINDS,
+    kinds={"SB": "SB", "BB": "BB"},
+    max_limpers=MAX_LIMPERS,
+    open_width=OPEN_WIDTH,
+    open_sizes=OPEN_SIZES,
+    antes=(0.0, 0.5),
+    stacks=(STACK,),
+    unit="bb",
+    label="blinds 0.5/1",
+)
+CLUBWPT8 = Format(
+    name="clubwpt8",
+    seats=("UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB", "STR"),
+    postflop={"SB": 0, "BB": 1, "STR": 2, "UTG": 3, "LJ": 4, "HJ": 5, "CO": 6, "BTN": 7},
+    posts={"SB": 0.2, "BB": 0.5, "STR": 1.0},
+    kinds={"SB": "SB", "BB": "SB", "STR": "BB"},
+    max_limpers={"UTG": 0, "LJ": 1, "HJ": 2, "CO": 3, "BTN": 3, "SB": 3, "BB": 3, "STR": 3},
+    open_width={
+        "UTG": 0.13,
+        "LJ": 0.16,
+        "HJ": 0.19,
+        "CO": 0.27,
+        "BTN": 0.45,
+        "SB": 0.30,
+        "BB": 0.40,
+    },
+    open_sizes=(3.0, 4.0),
+    antes=(0.2,),
+    stacks=(50.0, 100.0),
+    unit="str",
+    label="blinds 0.2/0.5, straddle 1",
+    chart_seat={"LJ": "UTG", "BB": "SB"},
+)
+"""ClubWPT Gold cash (DECISIONS 69, 70): 8-max, a forced straddle, a 0.2 ante from everyone, in
+straddles. The SB and BB face the straddle as six-max's SB faces the BB; the straddle plays the
+BB's rates. Open widths are assumed for a straddled 8-max table."""
+FORMATS = {f.name: f for f in (SIXMAX, CLUBWPT8)}
+
+
 # --- spots and deals ------------------------------------------------------------
+
+
+def _stack_ok(fmt: Format, stack: float) -> None:
+    if stack not in fmt.stacks:
+        depths = " or ".join(f"{s:g}" for s in fmt.stacks)
+        raise ValueError(f"the stack is {depths} {fmt.unit} in {fmt.name}")
 
 
 @dataclass(frozen=True)
@@ -372,20 +484,24 @@ class Spot:
     seat: str
     limpers: int = 0
     ante: float = 0.0
+    fmt: Format = SIXMAX
+    stack: float = STACK
 
     def __post_init__(self) -> None:
-        if self.seat not in SEATS:
-            raise ValueError(f"seat must be one of {', '.join(SEATS)}")
-        if not 0 <= self.limpers <= MAX_LIMPERS[self.seat]:
-            raise ValueError(f"{self.seat} can have 0 to {MAX_LIMPERS[self.seat]} limpers ahead")
-        if self.seat == "BB" and self.limpers == 0:
-            raise ValueError("the BB with no limpers is a walk, not a decision")
+        f = self.fmt
+        if self.seat not in f.seats:
+            raise ValueError(f"seat must be one of {', '.join(f.seats)}")
+        if not 0 <= self.limpers <= f.max_limpers[self.seat]:
+            raise ValueError(f"{self.seat} can have 0 to {f.max_limpers[self.seat]} limpers ahead")
+        if self.seat == f.option and self.limpers == 0:
+            raise ValueError(f"the {f.option} with no limpers is a walk, not a decision")
         if self.ante < 0:
             raise ValueError("the ante must be at least 0")
+        _stack_ok(f, self.stack)
 
     @property
     def posted(self) -> float:
-        return BLINDS.get(self.seat, 0.0)
+        return self.fmt.posts.get(self.seat, 0.0)
 
     @property
     def sizes(self) -> tuple[float, ...]:
@@ -395,34 +511,39 @@ class Spot:
     @property
     def pot(self) -> float:
         """Everything in before the hero acts."""
-        return 6 * self.ante + 1.5 + self.limpers
+        f = self.fmt
+        return len(f.seats) * self.ante + f.posted + self.limpers * f.limp
 
     @property
     def dead(self) -> float:
-        """Antes, and the SB's blind when it folded before a BB hero."""
-        return 6 * self.ante + (0.5 if self.seat == "BB" else 0.0)
+        """Antes, and the posts of players who folded before the hero (a BB hero's SB)."""
+        f = self.fmt
+        ahead = f.seats[: f.seats.index(self.seat)]
+        return len(f.seats) * self.ante + sum((f.posts[s] for s in ahead if s in f.posts), 0.0)
 
     def opponents(self) -> list[tuple[str, str]]:
         """(kind, seat) in the order they act after the hero: players behind, then limpers."""
-        hero = SEATS.index(self.seat)
-        behind = [(s if s in BLINDS else "behind", s) for s in SEATS[hero + 1 :]]
-        ahead = [s for s in SEATS[:hero] if s not in BLINDS]
+        f = self.fmt
+        hero = f.seats.index(self.seat)
+        behind = [(f.kinds.get(s, "behind"), s) for s in f.seats[hero + 1 :]]
+        ahead = [s for s in f.seats[:hero] if s not in f.posts]
         limpers = [("limper", s) for s in ahead[len(ahead) - self.limpers :]]
         return behind + limpers
 
     def action_names(self) -> list[str]:
-        if self.seat == "BB":
+        option = self.seat == self.fmt.option
+        if option:
             names = ["check"]
         else:
-            limp = {"SB": "complete"}.get(self.seat, "limp" if self.limpers == 0 else "overlimp")
-            names = ["fold", limp]
-        verb = "open" if self.limpers == 0 else ("raise" if self.seat == "BB" else "iso")
+            other = "limp" if self.limpers == 0 else "overlimp"
+            names = ["fold", "complete" if self.seat in self.fmt.posts else other]
+        verb = "open" if self.limpers == 0 else ("raise" if option else "iso")
         return names + [f"{verb} to {x:g}" for x in self.sizes]
 
     @property
     def defence_seat(self) -> str:
         """The raiser's seat that players behind defend against: the hero's."""
-        return self.seat
+        return self.fmt.chart_seat.get(self.seat, self.seat)
 
     @property
     def key_extra(self) -> tuple[int, ...]:
@@ -431,9 +552,6 @@ class Spot:
 
 # --- facing one open raise (DECISIONS 61) ---------------------------------------------
 
-OPEN_WIDTH = {"UTG": 0.15, "HJ": 0.19, "CO": 0.27, "BTN": 0.45, "SB": 0.40}
-"""Assumed modern 100 bb open widths by seat, times the opener type's open-raise ratio."""
-OPEN_SIZES = (2.5, 3.0)
 OPENER_4BET, OPENER_CALL = 0.12, 0.33
 """Standard's opener facing a 3-bet, as shares of its open range (assumed)."""
 COLD_4BET = 0.02
@@ -465,13 +583,14 @@ def opener(
     *,
     profiles: dict[str, Profile] | None = None,
     types: dict[str, PlayerType] | None = None,
+    fmt: Format = SIXMAX,
 ) -> Opener:
-    if seat not in OPEN_WIDTH:
-        raise ValueError(f"the opener is one of {', '.join(OPEN_WIDTH)}")
+    if seat not in fmt.open_width:
+        raise ValueError(f"the opener is one of {', '.join(fmt.open_width)}")
     ratio = {} if kind == "standard" else (types or load_types())[kind].ratio
     four_bet = min(1.0, OPENER_4BET * ratio.get("opener_4bet", 1.0))
     call = min(1.0 - four_bet, OPENER_CALL * ratio.get("opener_call", 1.0))
-    width = min(1.0, OPEN_WIDTH[seat] * ratio.get("open_raise", 1.0))
+    width = min(1.0, fmt.open_width[seat] * ratio.get("open_raise", 1.0))
     slope = (profiles or load_profiles())["standard"].behind_slope if OPENER_SLOPE else 0.0
     return Opener(seat, kind, width, four_bet, call, slope)
 
@@ -484,20 +603,25 @@ class OpenSpot:
     opener: Opener
     size: float = 2.5
     ante: float = 0.0
+    fmt: Format = SIXMAX
+    stack: float = STACK
 
     def __post_init__(self) -> None:
-        if self.seat not in SEATS or SEATS.index(self.seat) <= SEATS.index(self.opener.seat):
+        seats = self.fmt.seats
+        if self.seat not in seats or seats.index(self.seat) <= seats.index(self.opener.seat):
             raise ValueError(f"the hero sits after the opener ({self.opener.seat})")
-        if self.size not in OPEN_SIZES:
-            raise ValueError("the open is 2.5 or 3 bb")
+        if self.size not in self.fmt.open_sizes:
+            sizes = " or ".join(f"{s:g}" for s in self.fmt.open_sizes)
+            raise ValueError(f"the open is {sizes} {self.fmt.unit}")
         if self.ante < 0:
             raise ValueError("the ante must be at least 0")
+        _stack_ok(self.fmt, self.stack)
 
     limpers = 0
 
     @property
     def posted(self) -> float:
-        return BLINDS.get(self.seat, 0.0)
+        return self.fmt.posts.get(self.seat, 0.0)
 
     @property
     def sizes(self) -> tuple[float, ...]:
@@ -506,26 +630,31 @@ class OpenSpot:
 
     @property
     def pot(self) -> float:
-        return 6 * self.ante + 1.5 + self.size - (0.5 if self.opener.seat == "SB" else 0.0)
+        f = self.fmt
+        return len(f.seats) * self.ante + f.posted + self.size - f.posts.get(self.opener.seat, 0.0)
 
     @property
     def dead(self) -> float:
-        """Antes, and the SB's blind when it folded before a BB hero."""
-        sb_folded = self.seat == "BB" and self.opener.seat != "SB"
-        return 6 * self.ante + (0.5 if sb_folded else 0.0)
+        """Antes, and the posts of players who folded before the hero (a BB hero's SB)."""
+        f = self.fmt
+        ahead = f.seats[: f.seats.index(self.seat)]
+        folded = (f.posts[s] for s in ahead if s in f.posts and s != self.opener.seat)
+        return len(f.seats) * self.ante + sum(folded, 0.0)
 
     @property
     def defence_seat(self) -> str:
-        return self.opener.seat
+        return self.fmt.chart_seat.get(self.opener.seat, self.opener.seat)
 
     @property
     def key_extra(self) -> tuple[int, ...]:
-        return (10 + SEATS.index(self.opener.seat), zlib.crc32(self.opener.kind.encode()))
+        seat = self.fmt.seats.index(self.opener.seat)
+        return (10 + seat, zlib.crc32(self.opener.kind.encode()))
 
     def opponents(self) -> list[tuple[str, str]]:
         """Players behind in seat order, then the opener: the order they act after the hero."""
-        hero = SEATS.index(self.seat)
-        behind = [(s if s in BLINDS else "behind", s) for s in SEATS[hero + 1 :]]
+        f = self.fmt
+        hero = f.seats.index(self.seat)
+        behind = [(f.kinds.get(s, "behind"), s) for s in f.seats[hero + 1 :]]
         return behind + [("opener", self.opener.seat)]
 
     def action_names(self) -> list[str]:
@@ -565,7 +694,7 @@ def _deal_hands(weights: list[np.ndarray], n: int, rng: np.random.Generator) -> 
 def deal(spot: Spot | OpenSpot, profile: Profile, *, samples: int = SAMPLES, seed: int = 0) -> Deal:
     profile = profile.for_seat(spot.defence_seat)
     name = profile.deal_name or profile.name
-    key = [seed, SEATS.index(spot.seat), spot.limpers, zlib.crc32(name.encode())]
+    key = [seed, spot.fmt.seats.index(spot.seat), spot.limpers, zlib.crc32(name.encode())]
     rng = np.random.default_rng(key + list(spot.key_extra))
     kinds, seats = zip(*spot.opponents(), strict=True)
     limp_w = profile.limp_weights()
@@ -640,8 +769,15 @@ def _finish(d: Deal, o: Outcome) -> Outcome:
     return o
 
 
-def _prior(kind: str) -> float:
-    return {"limper": 1.0, "SB": 0.5, "BB": 1.0}.get(kind, 0.0)
+def _priors(d: Deal) -> np.ndarray:
+    """Chips each opponent has in before the hero acts, antes aside: a limp, a post, the open."""
+    f = d.spot.fmt
+    return np.array(
+        [
+            f.limp if k == "limper" else d.spot.size if k == "opener" else f.posts.get(s, 0.0)
+            for k, s in zip(d.kinds, d.seats, strict=True)
+        ]
+    )
 
 
 def raise_outcome(d: Deal, x: float, delta: float) -> Outcome:
@@ -667,13 +803,13 @@ def raise_outcome(d: Deal, x: float, delta: float) -> Outcome:
             reraise[:, o] = q >= 1.0 - t
             call[:, o] = (q >= 1.0 - t - c) & ~reraise[:, o]
     first = np.where(reraise.any(axis=1), reraise.argmax(axis=1), -1)
-    prior = np.array([_prior(k) for k in d.kinds])
+    prior = _priors(d)
     before = np.arange(m)[None, :] < first[:, None]
     # Against a re-raise, callers before it leave X in; everyone else leaves their posts.
     dead = np.where(call & before, x, prior[None, :])
     rr = first >= 0
     dead_total = dead.sum(axis=1) - np.where(rr, prior[np.maximum(first, 0)], 0.0)
-    allin_pot = 2 * (STACK - spot.ante) + spot.dead + dead_total
+    allin_pot = 2 * (spot.stack - spot.ante) + spot.dead + dead_total
     callers = call & ~rr[:, None]
     pot = spot.dead + x + np.where(callers, x, prior[None, :]).sum(axis=1)
     outcome = Outcome(
@@ -706,12 +842,13 @@ def limp_outcome(d: Deal) -> Outcome:
         }[kind]
         raised |= q >= 1.0 - x
         stay[:, o] = q >= 1.0 - x - c
-    prior = np.array([_prior(k) for k in d.kinds])
-    pot = spot.dead + 1.0 + np.where(stay, 1.0, prior[None, :]).sum(axis=1)
+    prior = _priors(d)
+    limp = spot.fmt.limp
+    pot = spot.dead + limp + np.where(stay, limp, prior[None, :]).sum(axis=1)
     callers = stay & ~raised[:, None]
     outcome = Outcome(
         name="",
-        cost=1.0 - spot.posted,
+        cost=limp - spot.posted,
         reraiser=np.full(n, -1),
         raised_behind=raised,
         pot=pot,
@@ -723,8 +860,9 @@ def limp_outcome(d: Deal) -> Outcome:
 
 
 def _r(d: Deal, callers: np.ndarray, pot: str) -> np.ndarray:
-    hero = POSTFLOP[d.spot.seat]
-    after = np.array([POSTFLOP[s] > hero for s in d.seats])
+    order = d.spot.fmt.postflop
+    hero = order[d.spot.seat]
+    after = np.array([order[s] > hero for s in d.seats])
     oop = (callers & after[None, :]).any(axis=1)
     return np.where(oop, R[f"{pot}_oop"], R[f"{pot}_ip"])
 
@@ -740,11 +878,6 @@ def _behind(p: Profile, kind: str) -> tuple[float, float]:
 
 def _first(reraise: np.ndarray) -> np.ndarray:
     return np.where(reraise.any(axis=1), reraise.argmax(axis=1), -1)
-
-
-def _open_prior(d: Deal) -> np.ndarray:
-    """Chips each opponent has in before the hero acts: the blinds' posts, the open."""
-    return np.array([d.spot.size if k == "opener" else _prior(k) for k in d.kinds])
 
 
 def open_call_outcome(d: Deal, delta: float, squeeze: list) -> Outcome:
@@ -763,7 +896,7 @@ def open_call_outcome(d: Deal, delta: float, squeeze: list) -> Outcome:
         reraise[:, o] = d.q[:, o] >= 1.0 - t
         call[:, o] = (d.q[:, o] >= 1.0 - t - c) & ~reraise[:, o]
     first = _first(reraise)
-    prior = _open_prior(d)
+    prior = _priors(d)
     before = np.arange(m)[None, :] < first[:, None]
     dead = np.where(call & before, size, prior[None, :])
     rr = first >= 0
@@ -776,7 +909,7 @@ def open_call_outcome(d: Deal, delta: float, squeeze: list) -> Outcome:
         reraiser=first,
         raised_behind=np.zeros(n, dtype=bool),
         pot=pot,
-        allin_pot=2 * (STACK - spot.ante) + spot.dead + dead_total,
+        allin_pot=2 * (spot.stack - spot.ante) + spot.dead + dead_total,
         callers=callers,
         r=_r(d, callers, "limp"),
         rr_ranges=squeeze,
@@ -803,12 +936,12 @@ def open_raise_outcome(d: Deal, x: float | None, delta: float, ranges: list) -> 
             opener_calls = (q >= 1.0 - op.four_bet - c) & ~reraise[:, o]
     first = _first(reraise)
     rr = first >= 0
-    prior = _open_prior(d)
+    prior = _priors(d)
     opener = d.kinds.index("opener")
     callers = np.zeros((n, m), dtype=bool)
     callers[:, opener] = opener_calls & ~rr
-    allin_pot = 2 * (STACK - spot.ante) + spot.dead + prior.sum() - prior[np.maximum(first, 0)]
-    to = STACK - spot.ante if x is None else x
+    allin = 2 * (spot.stack - spot.ante) + spot.dead + prior.sum() - prior[np.maximum(first, 0)]
+    to = spot.stack - spot.ante if x is None else x
     pot = spot.dead + to + np.where(callers, to, prior[None, :]).sum(axis=1)
     outcome = Outcome(
         name="",
@@ -816,7 +949,7 @@ def open_raise_outcome(d: Deal, x: float | None, delta: float, ranges: list) -> 
         reraiser=first,
         raised_behind=np.zeros(n, dtype=bool),
         pot=pot,
-        allin_pot=np.where(rr, allin_pot, 0.0),
+        allin_pot=np.where(rr, allin, 0.0),
         callers=callers,
         r=_r(d, callers, "threebet"),
         rr_ranges=ranges,
@@ -934,7 +1067,7 @@ def payoffs(d: Deal, hero: Hero, o: Outcome, rr_eq: np.ndarray) -> Payoffs:
     rr = o.reraiser >= 0
     no_stackoff = base
     if rr.any():
-        stack_cost = STACK - d.spot.ante - d.spot.posted
+        stack_cost = d.spot.stack - d.spot.ante - d.spot.posted
         call = rr_eq[np.maximum(o.reraiser, 0)] * o.allin_pot - stack_cost > -o.cost
         called = matrix().equity[hero.cls, o.rr_villain] * o.allin_pot - stack_cost
         base = np.where(rr, np.where(call, called, -o.cost), base)
@@ -1129,9 +1262,10 @@ def why(d: Deal, table: dict[float, list[Outcome]], hand: int | Combo, a: Answer
     ev = dict(zip(a.actions, a.ev, strict=True))
     outcomes = {o.name: o for o in table[0.0]}
     pot = d.spot.pot
+    u = d.spot.fmt.unit
     lines = []
     for name in dict.fromkeys([a.best, action]):
-        head = f"{name} {ev[name]:+.2f} bb"
+        head = f"{name} {ev[name]:+.2f} {u}"
         if name == "fold":
             lines.append(f"{head}: folding gives up nothing more.")
             continue
@@ -1139,20 +1273,20 @@ def why(d: Deal, table: dict[float, list[Outcome]], hand: int | Combo, a: Answer
         cost = outcomes[name].cost
         if name == "jam":
             lines.append(
-                f"{head}: everyone folds {s['fold_all']:.0%} (you take the {pot:g} bb pot); "
-                f"called {s['reraised']:.0%}, all in for {cost:g} bb."
+                f"{head}: everyone folds {s['fold_all']:.0%} (you take the {pot:g} {u} pot); "
+                f"called {s['reraised']:.0%}, all in for {cost:g} {u}."
             )
         elif name == "call":
             lines.append(
-                f"{head}: you pay {cost:g} bb into {pot:g} ({cost / (cost + pot):.0%} of the "
+                f"{head}: you pay {cost:g} {u} into {pot:g} ({cost / (cost + pot):.0%} of the "
                 f"pot after you call); squeezed {s['reraised']:.0%} (you stack off or fold); "
                 f"otherwise you see a flop with {s['equity']:.0%} equity."
             )
         elif kind(name) == "raise":
             lines.append(
-                f"{head}: everyone folds {s['fold_all']:.0%} (you take the {pot:g} bb pot); "
+                f"{head}: everyone folds {s['fold_all']:.0%} (you take the {pot:g} {u} pot); "
                 f"called {s['went_on']:.0%}, with {s['equity']:.0%} equity against the "
-                f"callers; re-raised {s['reraised']:.0%}. You risk {cost:g} bb to win "
+                f"callers; re-raised {s['reraised']:.0%}. You risk {cost:g} {u} to win "
                 f"{pot:g}, so a pure bluff needs {cost / (cost + pot):.0%} folds."
             )
         else:
@@ -1251,27 +1385,30 @@ def describe_spot(spot: Spot, p: Profile, hand: str) -> list[str]:
             f"{p.name}, one profile for the whole table: fitted to 2009 online 6-max hands "
             "(docs/sixmax-profiles.md)"
         )
+    u = spot.fmt.unit
     lines = [
-        f"{spot.seat} with {hand}: {limpers}, 100 bb, blinds 0.5/1, {ante} ({spot.pot:g} bb in)",
+        f"{spot.seat} with {hand}: {limpers}, {spot.stack:g} {u}, {spot.fmt.label}, {ante} "
+        f"({spot.pot:g} {u} in)",
         f"Opponents: {who}. Assumed, not measured on your players.",
         "",
         "Assumed ranges",
     ]
     x_ref = spot.sizes[1]
     kinds = [k for k, _ in spot.opponents()]
+    seats = {g: " and ".join(s for k, s in spot.opponents() if k == g) for g in ("SB", "BB")}
     if "limper" in kinds:
         limp = p.limp_weights()
         f = min(1 - p.iso_reraise, max(0.0, p.iso_fold))
         lines += [
             f"  Each limper: limp range {rng(band(limp, 0, 1 + 1e-12))}",
-            f"    facing an iso to {x_ref:g} bb: fold {pct('iso_fold', f)}",
+            f"    facing an iso to {x_ref:g} {u}: fold {pct('iso_fold', f)}",
             f"      call: {rng(band(limp, f, 1 - p.iso_reraise))}",
             f"      re-raise ({pct('iso_reraise')} of the range): {rng(top(limp, p.iso_reraise))}",
         ]
     rates = {
         "behind": ("Each player behind", "behind_3bet", "behind_call"),
-        "SB": ("SB", "sb_3bet", "sb_call"),
-        "BB": ("BB", "bb_3bet", "bb_call"),
+        "SB": (seats["SB"], "sb_3bet", "sb_call"),
+        "BB": (seats["BB"], "bb_3bet", "bb_call"),
     }
     for who in ("behind", "SB", "BB"):
         if who not in kinds:
@@ -1279,7 +1416,7 @@ def describe_spot(spot: Spot, p: Profile, hand: str) -> list[str]:
         label, t_rate, c_rate = rates[who]
         t, c = getattr(p, t_rate), getattr(p, c_rate)
         lines += [
-            f"  {label}, facing a raise to {x_ref:g} bb:",
+            f"  {label}, facing a raise to {x_ref:g} {u}:",
             f"    3-bet {pct(t_rate)}: {range_text(top(ALL_HANDS, t))}",
             f"    call {pct(c_rate)}: {range_text(band(ALL_HANDS, 1 - t - c, 1 - t))}",
         ]
@@ -1287,15 +1424,17 @@ def describe_spot(spot: Spot, p: Profile, hand: str) -> list[str]:
     if "behind" in kinds:
         behind.append(f"each player behind raises {pct('limp_raise')}, overlimps {pct('overlimp')}")
     if "SB" in kinds:
-        behind.append(f"SB raises {pct('sb_limp_raise')}, completes {pct('sb_complete')}")
+        behind.append(
+            f"{seats['SB']} raises {pct('sb_limp_raise')}, completes {pct('sb_complete')}"
+        )
     if "BB" in kinds:
-        behind.append(f"BB raises {pct('bb_limp_raise')}")
+        behind.append(f"{seats['BB']} raises {pct('bb_limp_raise')}")
     if behind:
         limp_name = next(n for n in spot.action_names() if kind(n) == "limp")
         lines.append(f"  Facing your {limp_name}: " + "; ".join(behind))
     lines.append(
         f"  Sizes move fold rates by {p.iso_slope:+.3f} (limpers) and {p.behind_slope:+.3f} "
-        "(players behind) per bb away from the middle size."
+        f"(players behind) per {u} away from the middle size."
     )
     return lines
 
@@ -1306,19 +1445,20 @@ def describe_open(spot: OpenSpot, p: Profile, hand: str, opener_name: str) -> li
     op = spot.opener
     ante = f"ante {spot.ante:g} from everyone" if spot.ante else "no ante"
     open_w = op.weights()
+    u, width = spot.fmt.unit, spot.fmt.open_width[op.seat]
     lines = [
-        f"{spot.seat} with {hand}: {op.seat} opens to {spot.size:g} bb; 100 bb, blinds 0.5/1, "
-        f"{ante} ({spot.pot:g} bb in)",
+        f"{spot.seat} with {hand}: {op.seat} opens to {spot.size:g} {u}; {spot.stack:g} {u}, "
+        f"{spot.fmt.label}, {ante} ({spot.pot:g} {u} in)",
         f"Opener: {opener_name}. Players behind: {p.name}. Assumed, not measured on your "
         "players (DECISIONS 61).",
         "",
         "Assumed ranges",
         f"  The opener: {share_of_hands(class_mass(open_w) / CLASS_SIZES):.1%} of hands "
-        f"({OPEN_WIDTH[op.seat]:.0%} assumed for {op.seat}, times its type's open ratio): "
+        f"({width:.0%} assumed for {op.seat}, times its type's open ratio): "
         f"{range_text(class_mass(open_w) / CLASS_SIZES)}",
         f"    facing your 3-bet to {3 * spot.size:g}: 4-bets {op.four_bet:.0%} of its range "
         f"({range_text(top(open_w, op.four_bet))}), calls {op.call:.0%}"
-        + (f" (less {op.slope:.3f} per bb above that size)" if op.slope else " at either size")
+        + (f" (less {op.slope:.3f} per {u} above that size)" if op.slope else " at either size")
         + ", folds the rest; it calls a jam with its 4-bet range",
     ]
     for kind_, seat in spot.opponents()[:-1]:
@@ -1352,10 +1492,10 @@ def band_note(a: Answer) -> list[str]:
     return lines
 
 
-def describe_answer(a: Answer, samples: int, seed: int) -> list[str]:
+def describe_answer(a: Answer, samples: int, seed: int, unit: str = "bb") -> list[str]:
     """Each action's EV, the verdict, and why."""
     lines = [
-        f"EV of each action, in bb against folding ({samples:,} deals, seed {seed})",
+        f"EV of each action, in {unit} against folding ({samples:,} deals, seed {seed})",
         f"  {'':12s} {'EV':>7s}  {'SE':>4s}",
     ]
     for name, ev, se in zip(a.actions, a.ev, a.se, strict=True):
