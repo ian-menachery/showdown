@@ -4941,3 +4941,61 @@ The result is in GATES.md (Gate CW2): bars 1, 2 and 4 PASS, bars 3 and 5 FAIL. T
 **Decided without Ian**, reversible: the priced defence stays the CLUBWPT8 default, so Gate CW2's record reproduces
 as committed. No page reaches CLUBWPT8 yet, and `PRICE_DEFENCE = False` restores Gate CW's model. The next choice
 (another fix with its own gate, or a documented limit) is Ian's.
+
+### 72. The ClubWPT fix, second try: the table's fold share scaled by the price; Gate CW3 pre-registered (2026-12-09, before any code)
+
+**Decided.** On Gate CW2's FAIL, Ian chose one more try, relayed by the master session on 2026-12-09: one
+table-level continue share, split among the defenders, with its own gate registered before any code. If it fails,
+the limit is documented and the work stops; there is no third fix without asking him. Registered before any code
+(DECISION 11). No bar moves after results except by a dated amendment. Gates CW and CW2 stay on record.
+
+**The fix**, for `CLUBWPT8` only. It replaces DECISIONS 71's per-player scaling as the default; six-max is untouched
+at every ante.
+- f = (1.5 + 3) / (3.3 + 3) = 4.5 / 6.3 = 0.7143. That is the share of folds a pure bluff open to 3 needs in
+  CLUBWPT8 (3 / 6.3), over the share it needs in six-max (3 / 4.5).
+- In every spot, the share of deals where all the defenders fold to the hero's raise is f times what it is with
+  six-max's fixed shares: Π(1 − k'ᵢ) = f Π(1 − kᵢ), where kᵢ is defender i's continue share (call or re-raise) at
+  the fixed rates (DECISIONS 54 seat chart, then the table type).
+- **The split:** one λ per spot scales every defender. A re-raise share t becomes t' = min(1, λt) and its call
+  share c becomes min(1 − t', λc), so k' = min(1, λk). A limper's continue share 1 − iso_fold becomes
+  g = min(1, λ(1 − iso_fold)), and iso_reraise becomes min(g, λ iso_reraise). λ is found by bisection.
+- **The defenders:** unopened or limped, everyone who acts after the hero's open or iso (players behind and the
+  limpers); facing an open, the players behind the hero's call (their squeezes and overcalls); the opener facing
+  a 3-bet is alone, so its fold share is f times its own, with its 4-bet-to-call split kept. A spot with no
+  defenders (the straddle facing the BB's open has nobody behind) or none that ever continues is left as it is.
+- The size slopes and the fold band (DECISIONS 53, 56) then apply as before.
+- Unchanged: cold 4-bets and calls of a jam (COLD_4BET, 2%), every limp outcome, open widths, R and the pool's types.
+- In code: `PRICE_DEFENCE = "table"`. Gate CW2's model stays reachable as `"player"` (`GATED_PLAYER_PRICE`), and Gate
+  CW's as `False` (`GATED_PRICE_DEFENCE`).
+
+**Paper check before registering** (the lesson of Gate CW2): how far the whole table continues above the pot odds
+of an open to 3, at the default table. Six-max's fitted tables run 18, 18, 20 and 27 points above (MDF 0.333,
+against UTG, HJ, CO and BTN). Under this rule, CLUBWPT8 runs 18, 15, 16, 18 and 24 points above (MDF 0.524,
+against UTG, LJ, HJ, CO and BTN). Gate CW2 ran 25 to 39 points above; Gate CW ran 2 to 15.
+
+**Gate CW3.** Spots, the default table, sample counts and the share-opened rule are Gate CW's. It passes when bars
+1 to 5 all pass.
+1. **Six-max unchanged.** DECISIONS 70 bar (a)'s 50 seeded answers are bit-identical, and the existing fast suite
+   passes. The only existing test files changed are Gate CW2's two, to pin its model.
+2. **The rule:** f is 4.5 / 6.3 to 1e-12. In every one of the 81 spots that has defenders, for the default table and every pool type
+   the drills draw, Π(1 − k'ᵢ) = f Π(1 − kᵢ) to 1e-9, with one λ for all defenders and the caps above, including at
+   least one capped case. The opener's fold share is f times its fixed one to 1e-12, for its 4 drawn types at all
+   7 seats. Every other rate is unchanged, and `deal()` and the trainer use one priced profile. With the pins,
+   Gate CW's and Gate CW2's sweeps still fail (strict xfails).
+3. **Known answers,** DECISIONS 70 bar (d) at 50 and 100 straddles: AA raises in all 81 spots; 72o folds UTG
+   unopened; the share of hands opened rises seat by seat from UTG to BTN.
+4. **The format bars still hold:** DECISIONS 70 bars (b), (c), (e) and (f), by their existing tests, unedited.
+5. **Plausible widths:** unopened against the default table, UTG opens 8% to 30% of hands and the BTN 25% to 75%,
+   at 50 and at 100 straddles.
+
+**Before scoring:** 72o's and AA's EVs at LJ, CO and BTN, unopened, at both depths, printed and checked by hand.
+
+**The order:** this entry, then failing tests for bars 2, 3 and 5, then the code and the pins, then the hand
+check, then Gate CW3 scored once. A failing bar gets one reproduce-and-fix, for a bug only. On PASS, the study
+tools DECISIONS 70 held back. On FAIL: the limit is documented, and the work stops for Ian.
+
+**Reported, not gated:** each seat's share opened at both depths; λ against a UTG and a BTN raise, with the
+resulting rates.
+
+**Rules out:** tuning f, the split or the defender sets after results; any change to six-max; editing Gate CW's or
+Gate CW2's record; a third fix without asking Ian.
