@@ -4822,3 +4822,48 @@ and the server returns a 400 with the `library build` command until some flops a
 
 Built and tested on a fake library; no real flop has been drilled yet (needs `showdown postflop library build`
 on AC power). Not a model change: no gate.
+
+### 69. A study trainer for ClubWPT Gold's game format (2026-12-09)
+
+**Ian's request (2026-12-09):** a preflop trainer for the ClubWPT Gold cash game he plays, built to exploit the
+pool's leaks. The game is 8-max, blinds 0.20/0.50, a forced 1.00 straddle and a 0.20 ante from everyone. The plan
+is `docs/plan-clubwpt-trainer.md`.
+
+**Decided:** this narrows the DECISIONS 53 amendment's "anything for ClubWPT". A study-only trainer for this
+format and pool is now in scope. These stay ruled out, from ClubWPT's prohibited-tools page and DECISIONS 13:
+- running showdown while the ClubWPT client is open;
+- any chart, rules sheet or range matrix at the table, in any form, printed sheets included;
+- scraping or reading the client, or its Hand Analysis page (Ian asked; the site bans "tools designed to scrape
+  hand history data"). Pool data comes from notes Ian types after a session, or from a file the site itself
+  exports;
+- any feature meant for use during a session, and any live advice.
+
+The pool types are the PokerStars-fitted ones (DECISIONS 60), labelled as coming from another site, until Ian's
+own notes give something better.
+
+### 70. Gate: the ClubWPT 8-max format (2026-12-09, before any code)
+
+Registered before code (DECISION 11). No bar moves after results except by a dated amendment.
+
+The change: a `Format` for the six-max engine. `SIXMAX` is the default and keeps today's answers. `CLUBWPT8`
+counts in straddles and has these values:
+- posts SB 0.2, BB 0.5, STR 1.0, and an ante of 0.2;
+- 8 seats, with preflop order UTG, MP, LJ, HJ, CO, BTN, SB, BB, STR and postflop order SB first, BTN last;
+- stacks of 50 or 100 straddles.
+
+Bars, all must pass:
+- **(a) Six-max unchanged.** The existing suite passes without edits, and 50 seeded six-max `answer` results match
+  exactly before and after the change (EVs equal to the last bit).
+- **(b) Chips add up.** On 1,000 seeded CLUBWPT8 deals, 3.3 is posted before action, and every outcome's payoffs sum
+  to zero across players within 1e-9.
+- **(c) Order.** UTG acts first and the straddle last preflop. The straddle facing only limps has an option
+  (check or raise), not a call. Postflop the SB acts first.
+- **(d) Known answers** at both depths:
+  - AA raises from every seat in every spot;
+  - 72o folds UTG unopened against the default table;
+  - the share of hands opened rises seat by seat from UTG to BTN.
+- **(e) Depth.** Both 50 and 100 straddles run. There is no bar on how their answers differ.
+- **(f) Speed.** One drill answer takes 3 s or less, on AC power with ClubWPT closed.
+
+Not claimed: that the answers are solved or right for ClubWPT's real pool. Postflop is still R × equity × pot, with
+R fitted on 100 bb six-max data, so it is labelled an assumption at 50 straddles deep.
