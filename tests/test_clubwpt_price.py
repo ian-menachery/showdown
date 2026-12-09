@@ -26,6 +26,11 @@ def pool() -> C.Pool:
     return C.load_pool()
 
 
+@pytest.fixture(autouse=True)
+def gate_cw2_model(monkeypatch) -> None:
+    monkeypatch.setattr(S, "PRICE_DEFENCE", S.GATED_PLAYER_PRICE)  # per-player r (DECISIONS 72)
+
+
 def _spots(pool: C.Pool) -> list[S.Spot | S.OpenSpot]:
     spots: list = [S.Spot(seat, k, ANTE, fmt=F) for seat, k in F.shapes()]
     size = F.open_sizes[0]

@@ -46,6 +46,18 @@ Pool, from Ian:
 About 15 h. Later: the 200 BB realization fit, postflop, a post-session notes form that suggests a type per
 player, and blinds/straddle defense.
 
+## Status and limit (2026-12-09)
+Steps 1 to 4 are built. Step 5 (the study tools) and step 6 are not: three models were gated and none passes
+DECISIONS 70's known-answer bar (GATES.md, Gates CW, CW2 and CW3).
+- Gate CW: six-max's fixed defence shares. LJ to CO open almost every hand.
+- Gate CW2 (DECISIONS 71): every defence share times 1.57. The table over-defends; the BTN opens about 10%.
+- Gate CW3 (DECISIONS 72, the default): the table folds 0.714 times as often as with fixed shares. Unopened
+  widths are plausible: UTG 11%, LJ 22%, HJ 35%, CO 48%, BTN 45%. It fails on two points.
+
+**The limit.** Not trusted, under any model: AA (and, by the same cause, other premiums) facing an open with two
+or more players behind, where the engine may prefer to flat. A squeezer stacks off its whole squeeze range, so
+inviting a squeeze pays. Also not trusted: the BTN's unopened width against the CO's. A third fix waits for Ian.
+
 ## Reuse
 - `sixmax.answer`, `chart`, `grade`, `why`, `describe_*`, `range_text`, `type_card`;
 - `SixmaxSession` and its repeat queue;

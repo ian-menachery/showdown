@@ -5004,3 +5004,8 @@ Gate CW2's record; a third fix without asking Ian.
 cannot occur. When the fold share is above 0, λ reaches its target before any share reaches 1: at λ = 1 / max k
 the product is already 0, below f times the fold share. The caps stay in the rule as a guard. In place of the
 capped case, bar 2 checks that λk < 1 for every defender in the 81 spots. Nothing else changes.
+
+The result is in GATES.md (Gate CW3): bars 1, 2, 4 and 5 PASS, bar 3 FAILS. AA flats an open in 4 of 81 spots
+at 50 deep and 15 at 100, and the BTN opens 45.4% against the CO's 48.1%. The limit is documented there and in
+`docs/plan-clubwpt-trainer.md`, and the work stops for Ian. **Decided without Ian**, reversible: the table-level
+defence is the CLUBWPT8 default, the closest of the three models; `PRICE_DEFENCE` selects another.

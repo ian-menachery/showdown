@@ -24,6 +24,14 @@ def pool() -> C.Pool:
     return C.load_pool()
 
 
+@pytest.fixture(scope="module", autouse=True)
+def gate_cw2_model():
+    """Per-player r (DECISIONS 72), set before the module's `shares` sweep runs."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(S, "PRICE_DEFENCE", S.GATED_PLAYER_PRICE)
+        yield
+
+
 @pytest.fixture(scope="module")
 def shares(pool: C.Pool) -> dict[float, list[float]]:
     """Stack -> the share of hands opened unopened, UTG to BTN (reported in GATES.md)."""

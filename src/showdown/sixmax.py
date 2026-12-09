@@ -73,10 +73,13 @@ GATED_OPENER_SLOPE = True
 """Gates Z, U and W2 were scored with it falling at standard's players-behind slope."""
 GATED_STANDARD_LIMPERS = "regular"
 """Gates M2 and K were scored with the standard profile's limpers from regular (DECISIONS 57)."""
-PRICE_DEFENCE = True
-"""DECISIONS 71: off six-max, shares that continue against a raise scale with the dead money."""
+PRICE_DEFENCE = "table"
+"""Off six-max, how defence answers the dead money: "table" scales the table's fold share
+(DECISIONS 72), "player" every continue share (DECISIONS 71), False neither."""
 GATED_PRICE_DEFENCE = False
 """Gate CW was scored with six-max's fixed shares in CLUBWPT8 (DECISIONS 70)."""
+GATED_PLAYER_PRICE = "player"
+"""Gate CW2 was scored with every continue share times r (DECISIONS 71)."""
 R_BAND = (-0.1, 0.0, 0.1)
 FOLD_BAND = (-0.10, 0.0, 0.10)
 NOISE_SE = 3.0
@@ -477,10 +480,19 @@ FORMATS = {f.name: f for f in (SIXMAX, CLUBWPT8)}
 def price_ratio(fmt: Format) -> float:
     """r = MDF_fmt / MDF_ref, MDF = D / (D + 3) with D the chips in before anyone acts;
     six-max is the reference, 1 at every ante (DECISIONS 71)."""
-    if fmt is SIXMAX or not PRICE_DEFENCE:
+    if fmt is SIXMAX or PRICE_DEFENCE != "player":
         return 1.0
     d = len(fmt.seats) * fmt.antes[0] + fmt.posted
     return (d / (d + 3.0)) / (SIXMAX.posted / (SIXMAX.posted + 3.0))
+
+
+def fold_ratio(fmt: Format) -> float:
+    """f = 3 / (D + 3) over six-max's 3 / 4.5: the folds a bluff open to 3 needs here, over
+    six-max's (DECISIONS 72); 1 for six-max at every ante."""
+    if fmt is SIXMAX or PRICE_DEFENCE != "table":
+        return 1.0
+    d = len(fmt.seats) * fmt.antes[0] + fmt.posted
+    return (SIXMAX.posted + 3.0) / (d + 3.0)
 
 
 def _priced(t: float, c: float, r: float) -> tuple[float, float]:
@@ -489,11 +501,41 @@ def _priced(t: float, c: float, r: float) -> tuple[float, float]:
     return t, min(1.0 - t, r * c)
 
 
+def _continues(p: Profile, spot: Spot | OpenSpot) -> list[float]:
+    """Each defender's continue share against the hero's raise, or its call of an open."""
+    out = []
+    for kind, _ in spot.opponents():
+        if kind == "limper":
+            out.append(1.0 - p.iso_fold)
+        elif kind != "opener":
+            out.append(sum(_behind(p, kind)))
+    return out
+
+
+def _spread(ks: list[float], f: float) -> float:
+    """λ with Π(1 − min(1, λk)) = f Π(1 − k), by bisection; 1 if nobody continues (DECISIONS 72)."""
+    ks = [k for k in ks if k > 0]
+    if not ks:
+        return 1.0
+    target = f * float(np.prod([1.0 - k for k in ks]))
+    lo, hi = 1.0, 1.0 / max(ks)
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        if np.prod([1.0 - min(1.0, mid * k) for k in ks]) > target:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
 def seat_profile(profile: Profile, spot: Spot | OpenSpot) -> Profile:
     """The rates the opponents play in `spot`: the raiser seat's chart (DECISIONS 54), and off
-    six-max every share that continues against a raise times `price_ratio` (DECISIONS 71)."""
+    six-max every share that continues against a raise times one factor: `price_ratio`
+    (DECISIONS 71), or the λ at which the table folds `fold_ratio` times as often (DECISIONS 72)."""
     p = profile.for_seat(spot.defence_seat)
     r = price_ratio(spot.fmt)
+    if (f := fold_ratio(spot.fmt)) != 1.0:
+        r = _spread(_continues(p, spot), f)
     if r == 1.0:
         return p
     rates = {}
@@ -625,6 +667,8 @@ def opener(
     call = min(1.0 - four_bet, OPENER_CALL * ratio.get("opener_call", 1.0))
     if (r := price_ratio(fmt)) != 1.0:
         four_bet, call = _priced(four_bet, call, r)
+    if (f := fold_ratio(fmt)) != 1.0 and (k := four_bet + call) > 0:
+        four_bet, call = _priced(four_bet, call, (1.0 - f * (1.0 - k)) / k)
     width = min(1.0, fmt.open_width[seat] * ratio.get("open_raise", 1.0))
     slope = (profiles or load_profiles())["standard"].behind_slope if OPENER_SLOPE else 0.0
     return Opener(seat, kind, width, four_bet, call, slope)
