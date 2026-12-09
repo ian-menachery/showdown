@@ -5009,3 +5009,37 @@ The result is in GATES.md (Gate CW3): bars 1, 2, 4 and 5 PASS, bar 3 FAILS. AA f
 at 50 deep and 15 at 100, and the BTN opens 45.4% against the CO's 48.1%. The limit is documented there and in
 `docs/plan-clubwpt-trainer.md`, and the work stops for Ian. **Decided without Ian**, reversible: the table-level
 defence is the CLUBWPT8 default, the closest of the three models; `PRICE_DEFENCE` selects another.
+
+### 73. The ClubWPT squeeze fix fails on paper; Gate CW3's limit stands (2026-12-09, no code)
+
+**Asked.** On Gate CW3's FAIL, Ian chose one last try, relayed by the roadmap session on 2026-12-09: CW3's table-level
+defence plus a squeeze fix. Squeezers fold part of their range to a 4-bet instead of stacking off all of it. If the
+fix failed, CW3's limit would be the documented result and there would be no more fixes.
+
+**The fix checked on paper, before registering.** The candidate used no new constant. When the hero calls an open,
+a player behind squeezes, and the hero jams, the squeezer calls with its top `COLD_4BET` (2%) of hands, the
+engine's rule for anyone facing a jam (DECISIONS 61). It folds the rest of its squeeze, which goes to 5× the open
+(Ian's pool note: "squeezes go to 5x or 6x"). Only facing-an-open spots change. The check, done in a scratch script
+against Gate CW3's code, covered four spots (LJ vs UTG, CO vs HJ, BTN vs CO and SB vs BTN, all with an open to 3) at
+50 and 100 straddles:
+- **AA:** the fix works. Its best play becomes a 3-bet or a jam in all 8 cases. At LJ vs UTG, 50 deep, the flat
+  falls from +15.5 to +10.7 str, below the 3-bet to 12 at +13.8.
+- **72o: it fails.** Squeezers now fold most of their squeezes to a jam: 67% to 79% against a UTG open (squeezes of
+  6.1% to 9.7% of hands), and up to 87% against a BTN open. Jamming 72o over a squeeze then beats folding to it by
+  +11 to +16 str at 50 deep, so inviting a squeeze pays. 72o's flat goes from about −2 str to +2.2 to +3.2 at 50
+  deep (ahead of the fold in 4 of 4 spots) and to −0.7 to +1.5 at 100 (ahead in 2 of 4). Squeezes to 6× are worse.
+  By a hand estimate at LJ vs UTG, 50 deep, even a call share sized to pot odds (MDF) leaves the jam profitable:
+  72o has about 20% equity when called. A coach would not flat 72o against an open, so the fix fails the plausibility check
+  (DECISIONS 70's lesson) before any gate.
+- **The BTN's width cannot move.** The fix leaves unopened spots alone, so the BTN would still open 45.4% against
+  the CO's 48.1%.
+
+**Decided by Ian (2026-12-09): stop.** No Gate CW4 is registered and nothing is coded. The fix is dropped on paper,
+as the exact pot-odds rule was. Gate CW3's documented limit is the result (GATES.md, `docs/plan-clubwpt-trainer.md`):
+AA and other premiums facing an open with players behind, and the BTN's unopened width against the CO's, are not
+trusted. The study tools DECISIONS 70 held back stay unbuilt. CW3's table-level defence stays the CLUBWPT8 default.
+
+**What the check showed about the model.** Facing an open, the hero picks its play per hand, but the squeezer's
+answer to a jam is one fixed share. Stacking off the whole squeeze range (Gates CW to CW3) pays a premium that
+flats. Folding all but the top 2% pays any hand that flats. A share in between would be a new assumed constant tuned
+to these two hands, which DECISION 11 rules out. A model where the squeezer answers the hero's range is the real fix.

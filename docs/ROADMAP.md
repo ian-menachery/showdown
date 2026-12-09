@@ -38,7 +38,8 @@ almost every hand from LJ to CO. Ian chose a fix: Gate CW2 (DECISIONS 71) scaled
 of 81 spots at 50 deep and 13 at 100. A second try, Gate CW3 (DECISIONS 72, the table's fold share scaled by
 0.714), passes the plausible widths (UTG 11%, BTN 45%) but fails bar 3: AA flats an open in 4 and 15 of 81 spots,
 and the BTN opens a little less than the CO. The limit is documented in `docs/plan-clubwpt-trainer.md`; the study
-tools (page choice, sheet, warm-up) are not built, and a third fix waits for Ian.
+tools (page choice, sheet, warm-up) are not built. The last try, a squeeze fix (DECISIONS 73), failed on paper
+(72o flats opens once squeezers fold to a jam). Ian chose to stop: the limit is the result.
 
 Not started: Goal 1 step 6 to 7 (site write-up); Goal 3 step 1 (Ian's try-out); Goal 2
 step 3 tracker multiway and step 4 (reasoning panel). Review findings still open: 9 and 10 (poker math, need a

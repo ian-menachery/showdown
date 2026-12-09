@@ -56,7 +56,9 @@ DECISIONS 70's known-answer bar (GATES.md, Gates CW, CW2 and CW3).
 
 **The limit.** Not trusted, under any model: AA (and, by the same cause, other premiums) facing an open with two
 or more players behind, where the engine may prefer to flat. A squeezer stacks off its whole squeeze range, so
-inviting a squeeze pays. Also not trusted: the BTN's unopened width against the CO's. A third fix waits for Ian.
+inviting a squeeze pays. Also not trusted: the BTN's unopened width against the CO's. The last try, a squeeze fix
+(DECISIONS 73), failed on paper: once squeezers fold to a jam, 72o flats opens. Ian chose to stop, so this limit is
+the result and the study tools stay unbuilt.
 
 ## Reuse
 - `sixmax.answer`, `chart`, `grade`, `why`, `describe_*`, `range_text`, `type_card`;
