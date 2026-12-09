@@ -27,7 +27,10 @@ on PATH: `$env:USERPROFILE\.cargoin`), but there is no solved flop library (`da
 flop takes over 10 minutes on battery. `showdown postflop library build` refuses to run off AC power, so it needs the
 laptop plugged in and ClubWPT Gold closed, then hours of solving; Ian's call.
 
-Not started: Goal 1 step 6 to 7 (site write-up); Goal 3 step 1 (Ian's try-out) and 6 (postflop drills); Goal 2
+Also done (2026-12-09): Goal 2 step 4 in part (a plain "why" line on `/live`) and Goal 3 step 6 in code
+(postflop drills, DECISIONS 68), tested on a fake library; real flops need the overnight build.
+
+Not started: Goal 1 step 6 to 7 (site write-up); Goal 3 step 1 (Ian's try-out); Goal 2
 step 3 tracker multiway and step 4 (reasoning panel). Review findings still open: 9 and 10 (poker math, need a
 pre-registered gate).
 

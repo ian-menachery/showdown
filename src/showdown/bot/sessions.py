@@ -22,10 +22,20 @@ from showdown import sixmax as S
 from showdown import sixmax_drill as D
 from showdown.bot.policy import Grade, LeducStrategy, PushFoldStrategy, act
 from showdown.engine.pokerkit_adapter import HandResult, PushFoldHand, deal_cards
-from showdown.equity.cards import ALL_COMBOS, CLASS_NAMES, card_str, cards_str, class_of
+from showdown.equity.cards import (
+    ALL_COMBOS,
+    CLASS_NAMES,
+    card_str,
+    cards_str,
+    class_of,
+    parse_cards,
+)
 from showdown.exploit import typed_spot
 from showdown.games.base import CHANCE, TERMINAL
 from showdown.games.leduc import CALL, DECK, FOLD, RAISE, LeducState, card_name
+from showdown.postflop.drill import NODE_TEXT, PostflopDrill, PostflopTrainer
+from showdown.postflop.drill import grade as postflop_grade
+from showdown.postflop.drill import spot_name as postflop_spot_name
 
 RANDOM_DEPTHS = (2, 20)
 
@@ -638,9 +648,135 @@ class SixmaxSession:
 
 
 def _spot_name(row: dict) -> str:
+    if row["family"] == "postflop":
+        return postflop_spot_name(row["spot"], row["node"])
     if row["family"] == "pushfold":
         return f"push/fold {row['seat']}"
     if row["family"] == "open":
         return f"{row['seat']} vs {row['opener']} open"
     k = row["limpers"]
     return f"{row['seat']}, " + (f"{k} limper{'s' * (k != 1)}" if k else "unopened")
+
+
+@dataclass
+class PostflopSession:
+    """Postflop drills from the solved flop library, graded by the solver's frequency (DECISIONS
+    68). Shaped like `SixmaxSession`, so the trainer page renders it the same way."""
+
+    spot: str = "SRP100"
+    seed: int = 0
+    log_dir: Path = D.LOG_DIR
+    drills: int = 0
+    rows: list[dict] = field(default_factory=list)
+    _current: PostflopDrill | None = None
+    _repeat: bool = False
+    _result: dict | None = None
+    _missed: list[tuple[int, PostflopDrill]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.trainer = PostflopTrainer(self.spot, self.seed)
+        self.log_dir = Path(self.log_dir)
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        self.log_path = self.log_dir / f"{datetime.now():%Y%m%d-%H%M%S-%f}-postflop.jsonl"
+
+    def new_hand(self) -> dict:
+        if self._current is not None and self._result is None:
+            raise PlayError("answer the current drill first")
+        self._repeat = bool(self._missed and self._missed[0][0] <= self.drills + 1)
+        self._current = self._missed.pop(0)[1] if self._repeat else self.trainer.next()
+        self._result = None
+        self.drills += 1
+        return self.view()
+
+    def act(self, action: str) -> dict:
+        c = self._current
+        if c is None or self._result is not None:
+            raise PlayError("deal a drill first")
+        if action not in c.actions:
+            raise PlayError("actions: " + ", ".join(c.actions))
+        label, freq = postflop_grade(c, action)
+        best = c.actions[c.freqs.index(max(c.freqs))]
+        mix = ", ".join(f"{a} {f}%" for a, f in zip(c.actions, c.freqs, strict=True))
+        self._result = {
+            "label": label,
+            "lost": 0.0,
+            "pct": 0.0,
+            "best": best,
+            "tier": "",
+            "freq": freq,
+            "ev": [
+                {"action": a, "ev": 0.0, "pct": 0.0, "freq": f}
+                for a, f in zip(c.actions, c.freqs, strict=True)
+            ],
+            "why": [f"The solver plays {c.hand} as: {mix}.", f"You chose {action}: {freq}%."],
+            "standard": "",
+            "band": [],
+            "lesson": {
+                "title": "Mixed strategies",
+                "summary": "The solver often mixes. Any action it plays 20% or more is a fine play.",
+                "path": "",
+                "text": "",
+            },
+        }
+        row = {
+            "time": datetime.now().isoformat(timespec="seconds"),
+            "family": "postflop",
+            "spot": self.spot,
+            "flop": c.flop,
+            "node": c.node,
+            "hand": c.hand,
+            "action": action,
+            "grade": label,
+            "bb_lost": 0.0,
+            "pct_lost": 0.0,
+            "freq": freq,
+            "best": best,
+        }
+        with self.log_path.open("a", encoding="utf-8", newline="\n") as log:
+            log.write(json.dumps(row) + "\n")
+        self.rows.append(row)
+        if label not in ("Best", "Correct") and len(self._missed) < REPEAT_QUEUE_MAX:
+            self._missed.append((self.drills + REPEAT_AFTER, c))
+        return self.view()
+
+    def summary(self) -> dict:
+        grades = Counter(r["grade"] for r in self.rows)
+        missed = [r for r in self.rows if r["grade"] != "Best"]
+        return {
+            "game": "trainer",
+            "drills": len(self.rows),
+            "grades": {label: grades[label] for label in S.LABELS},
+            "accuracy": (grades["Best"] + grades["Correct"]) / len(self.rows) if self.rows else 0.0,
+            "bb_lost": 0.0,
+            "misses_by_spot": dict(Counter(_spot_name(r) for r in missed).most_common()),
+            "misses_by_type": {},
+            "log": str(self.log_path),
+        }
+
+    def view(self) -> dict:
+        c = self._current
+        if c is None:
+            return {"game": "trainer", "summary": self.summary()}
+        a, b = parse_cards(c.hand)
+        view: dict = {
+            "game": "trainer",
+            "drill": self.drills,
+            "repeat": self._repeat,
+            "family": "postflop",
+            "family_name": "Postflop, heads-up",
+            "cards": [card_str(a), card_str(b)],
+            "hand": c.hand,
+            "seats": [],
+            "actions": [{"action": x, "label": x} for x in c.actions],
+            "your_turn": self._result is None,
+            "summary": self.summary(),
+            "headline": f"Flop {c.flop} ({c.spot}). {NODE_TEXT[c.node]}",
+            "pot": None,
+            "ranges": [
+                "Both players use the solver's ranges for this spot. Frequencies come from a "
+                "solved flop; there is no EV, so a play is graded by how often the solver makes it."
+            ],
+        }
+        if self._result is not None:
+            view["result"] = self._result
+        return view

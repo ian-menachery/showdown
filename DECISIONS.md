@@ -4809,3 +4809,16 @@ Amendment, same day, before any result mattered: the first test run showed two f
 not in the code. A fixed 1.5 pp on 5,000 samples is only about 2.3 standard errors, and one of 20 spots missed
 it by 0.00004. And "the bet threshold never falls as k grows" contradicts the rule: the fair share falls with
 k, so the threshold does (0.60, 0.43, 0.35). Bars 1 and 3 above are the corrected wording; the rule is unchanged.
+
+### 68. Postflop drills graded by solver frequency (2026-12-09)
+
+**Decided without Ian**, reversible. Goal 3 step 6: heads-up postflop drills from the solved flop library
+(`postflop/drill.py`, `PostflopSession`, a "Postflop" choice on the trainer page). The library stores the
+solver's frequencies and no EVs, so a drill is graded by how often the solver plays the action you chose:
+**Best** = the most frequent action (ties all Best); **Correct** = any other action played 20% or more;
+**Wrong** = under 20%; **Blunder** = under 5%. No bb-lost figure: postflop rows log `bb_lost` 0 and the history
+table shows them by spot ("postflop SRP100, OOP first to act" and so on). The page says "needs the flop library"
+and the server returns a 400 with the `library build` command until some flops are solved.
+
+Built and tested on a fake library; no real flop has been drilled yet (needs `showdown postflop library build`
+on AC power). Not a model change: no gate.

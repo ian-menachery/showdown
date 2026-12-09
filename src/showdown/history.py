@@ -10,6 +10,10 @@ GOOD = ("Best", "Correct")
 
 
 def _spot_name(row: dict) -> str:
+    if row["family"] == "postflop":
+        from showdown.postflop.drill import spot_name
+
+        return spot_name(row["spot"], row["node"])
     if row["family"] == "pushfold":
         return f"push/fold {row['seat']}"
     if row["family"] == "open":

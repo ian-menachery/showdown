@@ -1,0 +1,143 @@
+"""Postflop drills from the solved flop library (Goal 3 step 6), tested on a fake library."""
+
+from __future__ import annotations
+
+import gzip
+import json
+
+import pytest
+
+from showdown.bot.sessions import PlayError, PostflopSession
+from showdown.postflop import library
+from showdown.postflop.drill import LibraryEmpty, PostflopTrainer, grade
+
+OOP = {
+    "reached": True,
+    "player": "OOP",
+    "actions": ["Check", "Bet 33%"],
+    "hands": {"AsAd": [10, 90], "7h2c": [100, 0], "KsQd": [70, 30], "9h8h": [96, 4]},
+}
+FACING = {
+    "reached": True,
+    "player": "IP",
+    "actions": ["Fold", "Call", "Raise"],
+    "hands": {"AsKd": [0, 50, 50], "7h2c": [100, 0, 0]},
+}
+
+
+def flop_file(flop: str, weight: int) -> dict:
+    nodes = {"": OOP, "Check": {"reached": False}, "Bet": FACING, "Check Bet": FACING}
+    return {"spot": "SRP100", "flop": flop, "weight": weight, "nodes": nodes}
+
+
+@pytest.fixture
+def lib(tmp_path, monkeypatch):
+    monkeypatch.setattr(library, "LIBRARY", tmp_path)
+    folder = tmp_path / "SRP100"
+    folder.mkdir()
+    rows = []
+    for flop, weight in (("Kc7d6c", 6), ("As5h2d", 1)):
+        data = flop_file(flop, weight)
+        with gzip.open(folder / f"{flop}.json.gz", "wt", encoding="utf-8") as f:
+            json.dump(data, f)
+        rows.append({k: v for k, v in data.items() if k != "nodes"})
+    (folder / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    return tmp_path
+
+
+def test_deals_only_solved_flops_and_hands_in_the_range(lib) -> None:
+    t = PostflopTrainer("SRP100", seed=1)
+    for _ in range(60):
+        d = t.next()
+        assert d.flop in ("Kc7d6c", "As5h2d")
+        node = flop_file(d.flop, 1)["nodes"][d.node]
+        assert node["reached"] and d.hand in node["hands"]
+        assert list(d.actions) == node["actions"] and list(d.freqs) == node["hands"][d.hand]
+
+
+def test_flops_are_dealt_by_weight(lib) -> None:
+    t = PostflopTrainer("SRP100", seed=2)
+    seen = [t.next().flop for _ in range(700)]
+    assert 0.78 <= seen.count("Kc7d6c") / len(seen) <= 0.93  # 6 of 7
+
+
+def test_grades_by_the_solver_frequency(lib) -> None:
+    d = PostflopTrainer("SRP100", seed=3).next()
+    from dataclasses import replace
+
+    d = replace(d, actions=("Check", "Bet 33%"), freqs=(70, 30))
+    assert grade(d, "Check") == ("Best", 70)
+    assert grade(d, "Bet 33%") == ("Correct", 30)
+    d = replace(d, freqs=(90, 10))
+    assert grade(d, "Bet 33%") == ("Wrong", 10)
+    d = replace(d, freqs=(96, 4))
+    assert grade(d, "Bet 33%") == ("Blunder", 4)
+    d = replace(d, freqs=(50, 50))
+    assert grade(d, "Check")[0] == "Best" and grade(d, "Bet 33%")[0] == "Best"
+
+
+def test_an_empty_library_is_a_clear_error(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(library, "LIBRARY", tmp_path)
+    with pytest.raises(LibraryEmpty, match="library build"):
+        PostflopTrainer("SRP100")
+
+
+def test_session_flow_log_summary_and_repeat(lib, tmp_path) -> None:
+    s = PostflopSession(spot="SRP100", seed=4, log_dir=tmp_path / "logs")
+    v = s.new_hand()
+    assert v["family"] == "postflop" and len(v["cards"]) == 2 and v["actions"]
+    with pytest.raises(PlayError):
+        s.new_hand()  # answer first
+    with pytest.raises(PlayError):
+        s.act("Nonsense")
+    assert all("freq" not in a for a in v["actions"])  # the answer is not shown before acting
+    v = s.act(v["actions"][1]["action"])
+    r = v["result"]
+    assert r["label"] in ("Best", "Correct", "Wrong", "Blunder")
+    assert all("freq" in row for row in r["ev"]) and r["best"]
+    assert v["summary"]["drills"] == 1
+    lines = [json.loads(x) for x in s.log_path.read_text().splitlines()]
+    assert lines[0]["family"] == "postflop" and lines[0]["grade"] == r["label"]
+    assert "flop" in lines[0] and "hand" in lines[0] and lines[0]["bb_lost"] == 0.0
+
+
+def test_a_missed_drill_comes_back(lib, tmp_path) -> None:
+    s = PostflopSession(spot="SRP100", seed=5, log_dir=tmp_path / "logs")
+    missed = None
+    for _ in range(40):
+        v = s.new_hand()
+        res = s.act(v["actions"][1]["action"])["result"]
+        if res["label"] in ("Wrong", "Blunder"):
+            missed = v
+            break
+    assert missed is not None
+    for _ in range(3):
+        v = s.new_hand()
+        s.act(v["actions"][0]["action"])
+        if v["repeat"]:
+            assert v["cards"] == missed["cards"]
+            return
+    pytest.fail("the missed drill never came back")
+
+
+def _app(tmp_path):
+    from showdown.bot.policy import LeducStrategy, PushFoldStrategy
+    from showdown.bot.server import App
+
+    return App(PushFoldStrategy.load(), LeducStrategy.load(), log_dir=tmp_path / "logs")
+
+
+def test_the_app_says_to_build_the_library_when_it_is_empty(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(library, "LIBRARY", tmp_path / "none")
+    with pytest.raises(PlayError, match="library build"):
+        _app(tmp_path).create({"game": "trainer", "family": "postflop"})
+
+
+def test_the_app_plays_a_postflop_drill_end_to_end(lib, tmp_path, monkeypatch) -> None:
+    app = _app(tmp_path)
+    made = app.create({"game": "trainer", "family": "postflop", "seed": 7})
+    sid = made["session"]
+    v = app.hand({"session": sid})
+    assert v["family"] == "postflop" and v["pot"] is None
+    v = app.act({"session": sid, "action": v["actions"][0]["action"]})
+    assert v["result"]["label"] and v["summary"]["drills"] == 1

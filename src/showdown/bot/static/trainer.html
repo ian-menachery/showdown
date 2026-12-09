@@ -124,6 +124,7 @@
         <option value="sixmax">Unopened and limped</option>
         <option value="open">Facing an open</option>
         <option value="pushfold">Push/fold (no ICM)</option>
+        <option value="postflop">Postflop heads-up (needs the flop library)</option>
       </select></label>
       <label>Your seat<select id="seat"><option value="any">Any</option>
         <option>UTG</option><option>HJ</option><option>CO</option><option>BTN</option>
@@ -239,7 +240,10 @@ function renderSeats(seats) {
 function renderResult(r, chosen) {
   $("label").textContent = r.label;
   $("label").className = "label-chip " + r.label;
-  $("lost").textContent = r.lost > 1e-9
+  $("lost").textContent = r.freq !== undefined
+    ? `you chose ${chosen}: the solver plays it ${r.freq}% of the time` +
+      (chosen === r.best ? ", its most common action" : `; its most common is ${r.best}`)
+    : r.lost > 1e-9
     ? `you chose ${chosen}: ${r.lost.toFixed(2)} bb (${r.pct.toFixed(1)}% of the pot) behind ${r.best}`
     : `you chose ${chosen}, the best action`;
   const body = $("ev");
@@ -248,7 +252,7 @@ function renderResult(r, chosen) {
     const tr = document.createElement("tr");
     if (e.action === r.best) tr.classList.add("best");
     if (e.action === chosen) tr.classList.add("mine");
-    for (const v of [e.action, fmt(e.ev), fmt(e.pct, 1) + "%"]) {
+    for (const v of e.freq !== undefined ? [e.action, e.freq + "%", ""] : [e.action, fmt(e.ev), fmt(e.pct, 1) + "%"]) {
       const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
     }
     body.appendChild(tr);
@@ -289,7 +293,7 @@ function render(v) {
   renderSeats(v.seats);
   $("trait").textContent = "Click a type badge to see its trait card.";
   $("headline").textContent = (v.repeat ? "Repeat of a spot you missed. " : "") +
-    v.headline + ` Pot ${v.pot} bb.`;
+    v.headline + (v.pot == null ? "" : ` Pot ${v.pot} bb.`);
   $("cards").replaceChildren(...v.cards.map(card));
   $("note").textContent = v.note || "";
   $("note").classList.toggle("hidden", !v.note);

@@ -15,8 +15,15 @@ from urllib.parse import parse_qs, urlparse
 
 from showdown import lessons
 from showdown.bot.policy import LeducStrategy, PushFoldStrategy
-from showdown.bot.sessions import LeducSession, PlayError, PushFoldSession, SixmaxSession
+from showdown.bot.sessions import (
+    LeducSession,
+    PlayError,
+    PostflopSession,
+    PushFoldSession,
+    SixmaxSession,
+)
 from showdown.history import history
+from showdown.postflop.drill import LibraryEmpty
 from showdown.sixmax_drill import LOG_DIR
 
 HOST = "127.0.0.1"
@@ -69,16 +76,16 @@ class App:
             session = LeducSession(self.leduc, seat=str(body.get("seat", "alternate")), rng=rng)
         elif game == "trainer":
             family = _any(body.get("family"))
-            session = SixmaxSession(
-                self.pushfold,
-                families=(family,) if family else ("sixmax", "open", "pushfold"),
-                seat=_any(body.get("seat")),
-                limpers=_any(body.get("limpers"), int),
-                ante=_any(body.get("ante"), float),
-                kind=_any(body.get("type")),
-                seed=seed if isinstance(seed, int) else secrets.randbits(32),
-                log_dir=self.log_dir,
-            )
+            if family == "postflop":
+                try:
+                    session = PostflopSession(
+                        seed=seed if isinstance(seed, int) else secrets.randbits(32),
+                        log_dir=self.log_dir,
+                    )
+                except LibraryEmpty as error:
+                    raise PlayError(str(error)) from None
+            else:
+                session = self._sixmax_session(body, family, seed)
         else:
             raise PlayError("game must be pushfold, leduc or trainer")
         sid = secrets.token_urlsafe(12)
@@ -89,6 +96,18 @@ class App:
                 oldest = next(iter(self.sessions))
                 del self.sessions[oldest], self.locks[oldest]
         return {"session": sid, **session.view()}  # type: ignore[attr-defined]
+
+    def _sixmax_session(self, body: dict, family: str | None, seed: object) -> SixmaxSession:
+        return SixmaxSession(
+            self.pushfold,
+            families=(family,) if family else ("sixmax", "open", "pushfold"),
+            seat=_any(body.get("seat")),
+            limpers=_any(body.get("limpers"), int),
+            ante=_any(body.get("ante"), float),
+            kind=_any(body.get("type")),
+            seed=seed if isinstance(seed, int) else secrets.randbits(32),
+            log_dir=self.log_dir,
+        )
 
     def _get(self, sid: object) -> tuple[object, threading.Lock]:
         with self._lock:
