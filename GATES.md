@@ -1821,3 +1821,64 @@ towards the bar. The fix stays, and the page keeps its note on near-ties facing 
 ```
 .venv\Scripts\python -m pytest tests/test_gate_w2.py tests/test_gate_w2_slow.py -m "slow or not slow" -s
 ```
+
+## Gate CW: the ClubWPT 8-max format: FAIL, bar (d) only (2026-12-09)
+
+Evidence:
+- `tests/test_sixmax_baseline.py` (fast suite): bar (a)'s 50 answers, written at 9003527 from the code
+  before `Format`;
+- `tests/test_clubwpt_format.py` (fast suite): bars (b), (c), (e), (f) and 72o at UTG from (d);
+- `tests/test_clubwpt_format_slow.py` (`-m "slow or not slow"`): the rest of bar (d);
+- the code at 3a8dbc1.
+
+**History:**
+- The bars were pre-registered in DECISIONS 70 at bd2e2c5, before any code.
+- The tests were written first and failed at collection (no `clubwpt` module, no `Format`).
+- The entry's seat list was fixed by a dated amendment before the first run: eight seats, MP dropped.
+- Gate CW was scored once, on AC power with ClubWPT closed: 17 s for bar (d)'s sweeps. The
+  sheet and warm-up code written alongside was then taken out (DECISIONS 11), which changes no
+  answer; at 3a8dbc1 the sweeps were re-run once and gave the same numbers, as strict xfails.
+- The full fast suite passed at 3a8dbc1 without edits to any existing test: 655 passed,
+  coverage 95.9%.
+
+| Bar | Measured | Bar | Result |
+|---|---|---|---|
+| (a) Six-max unchanged | The existing fast suite passes without edits; the 50 seeded answers match the baseline to the last bit | no edits; bit-identical | PASS |
+| (b) Chips add up | 3.3 posted before action. 81 spots × 20 deals = 1,620 deals at each depth: every pot paid out (won or seen to the flop) and every stack-off pot equals a ledger of all 8 players' chips, re-derived in the test, within 1e-9 | 3.3; zero-sum within 1e-9 on 1,000+ deals | PASS |
+| (c) Order | UTG first, STR last preflop; STR facing 1 to 3 limps: check or raise, no fold or call; SB first and BTN last postflop, and the engine's in-position test reads that order | as stated | PASS |
+| (d) Known answers | AA raises in 80 of 81 spots at 50 (calls LJ vs UTG's 3x open) and 77 of 81 at 100 (calls LJ vs UTG and CO vs HJ, 3x and 4x). 72o folds UTG at both depths, by 0.008 str over the open to 4. Share opened, UTG to BTN: 0.831, 1.0, 1.0, 1.0, 0.910 at both depths | AA raises everywhere; 72o folds UTG; the share rises seat by seat | **FAIL** |
+| (e) Depth | 50 and 100 both run; the stack-off pot is exactly 100 larger at 100 | both run | PASS |
+| (f) Speed | Cold drill, 40,000 deals: UTG unopened 0.58 s to deal, 0.59 s to grade; LJ vs UTG open 0.56 s and 0.54 s; STR vs 2 limpers 0.29 s and 0.32 s | ≤ 3 s, AC, ClubWPT closed | PASS |
+
+**Not a bug.** One spot worked from the engine's numbers: 72o in the LJ, unopened, 50 straddles,
+the default table, open to 4. Everyone folds 54.4% of the time (+3.3 each), someone re-raises
+33.7% (the hero folds, −4), and it is called 11.8%. That gives +0.249 str, as the engine
+says. A pure bluff needs 4 / 7.3 = 55% folds, and it nearly gets them.
+
+The cause is the model, under DECISIONS 53, 54 and 61:
+- **Players behind defend fixed shares of hands, fitted to six-max with 1.5 bb in the pot.**
+  Against a UTG raise, each player behind continues 10.5% and the straddle 25.8%. The pot has
+  3.3 straddles before anyone acts, and the defenders don't widen for the better price. The
+  six-max engine shows the same at ante 0.5: 72o opens UTG at +0.87 bb.
+- **The BTN opens less than the CO.** The three posters behind the BTN defend the chart's
+  vs-BTN ranges (the straddle calls 42.8% and 3-bets 11%). Behind the CO, the BTN still
+  calls 4.1% and 3-bets 6.4%, like every non-blind player behind.
+- **AA flats an open** because calling invites a squeeze from up to 6 players behind, and the
+  hero stacks off against the squeeze range with the opener's chips already in. A 3-bet folds
+  most hands out.
+
+**After the FAIL:** the result stands, and the bar is unchanged. Bar (d)'s two sweeps are
+strict xfails. Under DECISIONS 11 the study tools wait: the trainer page's format and depth
+choice, `showdown clubwpt sheet`, the warm-up and the docs. A sheet built on these answers
+would teach "open everything from LJ to CO". The choice between a fix with its own
+pre-registered gate (players behind who defend more as the dead money grows) and a documented
+limit went to Ian through the master session on 2026-12-09.
+
+**Reported, not gated:** the default table's rates against a UTG raise: each player behind
+3-bets 6.4% and calls 4.1%; the SB and BB 3-bet 7.3% and never call; the straddle 3-bets 4.6%
+and calls 21.2%. Against a BTN raise: SB and BB 12.8% and 3.3%; the straddle 11.0% and 42.8%.
+
+**Rerun** (about 30 seconds):
+```
+.venv\Scripts\python -m pytest tests/test_sixmax_baseline.py tests/test_clubwpt_format.py tests/test_clubwpt_format_slow.py -m "slow or not slow" -rsx
+```
