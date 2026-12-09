@@ -5043,3 +5043,6 @@ trusted. The study tools DECISIONS 70 held back stay unbuilt. CW3's table-level 
 answer to a jam is one fixed share. Stacking off the whole squeeze range (Gates CW to CW3) pays a premium that
 flats. Folding all but the top 2% pays any hand that flats. A share in between would be a new assumed constant tuned
 to these two hands, which DECISION 11 rules out. A model where the squeezer answers the hero's range is the real fix.
+
+**Recorded with Ian's approval (2026-12-09):** Ian asked for the opening ranges directly on 2026-12-09, and they
+were published as a private artifact outside the repo despite DECISIONS 11's hold.
