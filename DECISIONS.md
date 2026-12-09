@@ -4879,3 +4879,60 @@ button. No bar changes. These assumptions of the `Format` were also decided with
 
 The result is in GATES.md (Gate CW): bars (a), (b), (c), (e) and (f) PASS, bar (d) FAILS. Under DECISIONS 11 the
 study tools wait for Ian's choice between a fix with its own gate and a documented limit.
+
+### 71. The ClubWPT fix: defence shares scaled by the price; Gate CW2 pre-registered (2026-12-09, before any code)
+
+**Decided.** On Gate CW's bar (d) FAIL (DECISIONS 70, GATES.md) Ian chose a fix with a new gate, and took every
+recommended option, relayed by the master session on 2026-12-09: scale by pot odds; all three groups below widen;
+six-max untouched; a plausibility bar; pin Gate CW's model; on PASS build the study tools. Not now: the flop
+library. Registered before any code (DECISION 11). No bar moves after results except by a dated amendment. Gate
+CW's FAIL stays on record.
+
+**The fix,** for `CLUBWPT8` only. `SIXMAX` is the reference and is untouched at every ante.
+- The price ratio is r = MDF_fmt / MDF_ref, with MDF = D / (D + 3) and D the chips in before anyone acts (antes
+  and posts). For CLUBWPT8, D = 3.3; for six-max, D = 1.5. So r = (3.3 / 6.3) / (1.5 / 4.5) = 1.5714.
+- Every share that continues against a raise is multiplied by r, then capped: a re-raise share t becomes
+  t' = min(1, r t) and its call share c becomes min(1 − t', r c). This covers:
+  - players behind facing the hero's open or iso, and facing the hero's call of an open (their squeeze share and
+    squeeze range too): the behind, SB and BB rates, after the DECISIONS 54 seat chart;
+  - limpers facing an iso: the share that continues, 1 − iso_fold, becomes g = min(1, r (1 − iso_fold)), and
+    iso_reraise becomes min(g, r iso_reraise);
+  - the opener facing a 3-bet: its 4-bet and call shares.
+- The size slopes and the fold band (DECISIONS 53, 56) then apply as before.
+- Unchanged: cold 4-bets and calls of a jam (COLD_4BET, 2%), every limp outcome, open widths, R and the pool's types.
+- One function, `seat_profile(profile, spot)`, gives the seat's rates with the price, for both `deal()` and the
+  trainer's deals; `opener()` prices the opener.
+
+**The old gate keeps reproducing.** `GATED_PRICE_DEFENCE = False` pins Gate CW's model. Its two strict xfails run
+with the pin, and are re-run once.
+
+**Gate CW2.** Spots, the default table, sample counts and the share-opened rule are Gate CW's (DECISIONS 70 bar
+(d), `tests/test_clubwpt_format_slow.py`). It passes when bars 1 to 5 all pass.
+1. **Six-max unchanged.** DECISIONS 70 bar (a)'s 50 seeded answers are bit-identical, and the existing fast suite
+   passes without edits. The only existing test file changed is Gate CW's slow file, to pin its model.
+2. **The rule,** to 1e-12: r is (3.3 / 6.3) / (1.5 / 4.5), and 1 for six-max; every priced rate equals the closed
+   form above, for the default table and every pool type the drills draw, at every defence seat, with at least
+   one capped case; every other rate is unchanged; `deal()` and the trainer use the same priced profile. With the
+   pin, Gate CW's two sweeps still fail (strict xfails).
+3. **Known answers,** DECISIONS 70 bar (d) at 50 and 100 straddles: AA raises in all 81 spots; 72o folds UTG
+   unopened; the share of hands opened rises seat by seat from UTG to BTN.
+4. **The format bars still hold:** DECISIONS 70 bars (b), (c), (e) and (f), by their existing tests, unedited.
+5. **Plausible widths** (Ian's bar): unopened against the default table, UTG opens 8% to 30% of hands and the BTN
+   25% to 75%, at 50 and at 100 straddles.
+
+Bars 1 and 4 are regressions the fix should not move; bar 2 checks the code against the rule; bars 3 and 5 test
+the fix.
+
+**Before scoring:** 72o's and AA's EVs at LJ, CO and BTN, unopened, at both depths, printed and checked by hand.
+An implausible answer goes to Ian before scoring, not into a tweak.
+
+**The order:** this entry, then failing tests for bars 2, 3 and 5, then the code and the pin, then the hand
+check, then Gate CW2 scored once. A failing bar gets one reproduce-and-fix, for a bug only. On PASS, the study
+tools DECISIONS 70 held back: the trainer page's format and depth choice, `showdown clubwpt sheet`, the warm-up
+and the docs. On FAIL: stop, record and report.
+
+**Reported, not gated:** each seat's share opened at both depths; the default table's priced rates against a
+UTG and a BTN raise.
+
+**Rules out:** tuning r, the caps or which shares scale after results; any change to six-max; editing Gate CW's
+record.
