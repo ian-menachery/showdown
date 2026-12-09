@@ -1,0 +1,1411 @@
+[
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BTN",
+   "limpers": 1,
+   "limpers_type": "tag",
+   "ante": 0.0,
+   "table": "tag",
+   "hand": 117
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "overlimp",
+    "iso to 4",
+    "iso to 5",
+    "iso to 6"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.0861a2d1c50a9p-3",
+    "0x1.895a82d974ef2p-2",
+    "0x1.f823a5e1a700cp-3",
+    "0x1.218d2bc40d128p-3"
+   ],
+   "best": "iso to 4"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BB",
+   "opener": "HJ",
+   "opener_type": "station",
+   "size": 3.0,
+   "ante": 0.0,
+   "table": "nit",
+   "hand": 153
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.1d56b1ffeb51dp-1",
+    "-0x1.3d48dd0223413p+0",
+    "-0x1.388785d5668c3p+1",
+    "-0x1.1593eb6e6280bp+1"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "UTG",
+   "limpers": 0,
+   "limpers_type": "station",
+   "ante": 0.0,
+   "table": "lag",
+   "hand": 166
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "limp",
+    "open to 2.5",
+    "open to 3",
+    "open to 4"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.c5a6ef7e705e9p-1",
+    "-0x1.e5551ba929a18p-1",
+    "-0x1.01d33c5d3cec6p+0",
+    "-0x1.2385a0216be3fp+0"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "HJ",
+   "opener": "UTG",
+   "opener_type": "standard",
+   "size": 3.0,
+   "ante": 0.5,
+   "table": "lag",
+   "hand": 114
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.97ff0233ebef8p-1",
+    "0x1.2f2ea47f313d6p+0",
+    "0x1.a4f44846a9527p-3",
+    "-0x1.2ade9bb329000p+2"
+   ],
+   "best": "3-bet to 9"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "UTG",
+   "limpers": 0,
+   "limpers_type": "lag",
+   "ante": 0.5,
+   "table": "tag",
+   "hand": 34
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "limp",
+    "open to 2.5",
+    "open to 3",
+    "open to 4"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.f667177f5935ap-3",
+    "0x1.364a0457ada7cp+0",
+    "0x1.3fbf375ec5adcp+0",
+    "0x1.4a21f1936c882p+0"
+   ],
+   "best": "open to 4"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "SB",
+   "opener": "HJ",
+   "opener_type": "maniac",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "lag",
+   "hand": 16
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "0x1.5aab49534b5bcp-3",
+    "0x1.1f328277095a8p-1",
+    "0x1.0a9268686696ep-6",
+    "0x1.029c114735fa9p-1"
+   ],
+   "best": "3-bet to 7.5"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "SB",
+   "limpers": 3,
+   "limpers_type": "station",
+   "ante": 0.0,
+   "table": "station",
+   "hand": 15
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "complete",
+    "iso to 6",
+    "iso to 7",
+    "iso to 8"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "0x1.ecc47a8299b73p-2",
+    "0x1.f1e24e0cc4e00p+1",
+    "0x1.f008879980461p+1",
+    "0x1.e5020b61e26abp+1"
+   ],
+   "best": "iso to 6"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "SB",
+   "opener": "HJ",
+   "opener_type": "standard",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "station",
+   "hand": 79
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.553a6e0ade89bp-1",
+    "0x1.404548d55255cp-3",
+    "-0x1.354faa8067624p-1",
+    "-0x1.0b494f7f9cdafp+2"
+   ],
+   "best": "3-bet to 7.5"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BB",
+   "limpers": 1,
+   "limpers_type": "weak-tight",
+   "ante": 0.0,
+   "table": "maniac",
+   "hand": 139
+  },
+  "answer": {
+   "actions": [
+    "check",
+    "raise to 4",
+    "raise to 5",
+    "raise to 6"
+   ],
+   "ev": [
+    "0x1.5833ed2cc2cedp-1",
+    "0x1.8d96ee28162a7p-1",
+    "0x1.54aa97d928da5p-1",
+    "0x1.2a599e4219acdp-1"
+   ],
+   "best": "raise to 4"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BB",
+   "opener": "HJ",
+   "opener_type": "lag",
+   "size": 3.0,
+   "ante": 0.5,
+   "table": "lag",
+   "hand": 27
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "0x1.7d141218906cfp+0",
+    "0x1.5abece3cb92d6p+1",
+    "0x1.01528fb555a58p+1",
+    "0x1.13c390e1fd862p+2"
+   ],
+   "best": "jam"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "CO",
+   "limpers": 2,
+   "limpers_type": "tag",
+   "ante": 0.0,
+   "table": "weak-tight",
+   "hand": 25
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "overlimp",
+    "iso to 5",
+    "iso to 6",
+    "iso to 7"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.7705fee3e3afdp-3",
+    "-0x1.b9462751d92a7p-1",
+    "-0x1.356d7d21b6b7dp+0",
+    "-0x1.8d33d84a0d304p+0"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BB",
+   "opener": "SB",
+   "opener_type": "standard",
+   "size": 3.0,
+   "ante": 0.0,
+   "table": "weak-tight",
+   "hand": 46
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.b4b0543ad2f67p-5",
+    "0x1.eb8ec3b55cf29p-2",
+    "-0x1.dc898a690137dp-3",
+    "-0x1.c858be35a551dp+0"
+   ],
+   "best": "3-bet to 9"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "CO",
+   "limpers": 0,
+   "limpers_type": "tag",
+   "ante": 0.0,
+   "table": "standard",
+   "hand": 55
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "limp",
+    "open to 2.5",
+    "open to 3",
+    "open to 4"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.20ece9b8bbb94p-2",
+    "0x1.815c32c71e48ap-7",
+    "-0x1.32c8f7e4a6e0dp-4",
+    "-0x1.edb671c3ae3b9p-3"
+   ],
+   "best": "open to 2.5"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "CO",
+   "opener": "HJ",
+   "opener_type": "lag",
+   "size": 3.0,
+   "ante": 0.0,
+   "table": "maniac",
+   "hand": 109
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.7b2dba70946b7p+0",
+    "-0x1.d0a5e9eedc3b0p-3",
+    "-0x1.1bc529b5e4193p+0",
+    "-0x1.7a6545bb76cfcp+2"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "CO",
+   "limpers": 2,
+   "limpers_type": "nit",
+   "ante": 0.0,
+   "table": "nit",
+   "hand": 103
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "overlimp",
+    "iso to 5",
+    "iso to 6",
+    "iso to 7"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.212c86ded0beap-2",
+    "-0x1.77faec10b60abp-1",
+    "-0x1.e49a2e27074c4p-1",
+    "-0x1.1886ea5b0b275p+0"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BTN",
+   "opener": "CO",
+   "opener_type": "maniac",
+   "size": 3.0,
+   "ante": 0.5,
+   "table": "weak-tight",
+   "hand": 162
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.47221c073f2bcp-1",
+    "0x1.1ea00ccd501f6p-1",
+    "-0x1.ce685daa79d53p-2",
+    "-0x1.377e095ef366ep+0"
+   ],
+   "best": "3-bet to 9"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "UTG",
+   "limpers": 0,
+   "limpers_type": "lag",
+   "ante": 0.0,
+   "table": "standard",
+   "hand": 138
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "limp",
+    "open to 2.5",
+    "open to 3",
+    "open to 4"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.759ae85bcf103p-1",
+    "-0x1.86830663dc1f7p-2",
+    "-0x1.bb0a7c719a9ccp-2",
+    "-0x1.00b940840282bp-1"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BB",
+   "opener": "HJ",
+   "opener_type": "standard",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "tag",
+   "hand": 107
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.e669294440cc8p-3",
+    "0x1.0ebdd30cbfa0dp-1",
+    "-0x1.9dce854806d04p-3",
+    "-0x1.119c9aca93338p+2"
+   ],
+   "best": "3-bet to 7.5"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BB",
+   "limpers": 3,
+   "limpers_type": "standard",
+   "ante": 0.5,
+   "table": "tag",
+   "hand": 66
+  },
+  "answer": {
+   "actions": [
+    "check",
+    "raise to 6",
+    "raise to 7",
+    "raise to 8"
+   ],
+   "ev": [
+    "0x1.998896e029e6bp+0",
+    "0x1.73890071fbc66p-1",
+    "0x1.195a69d05ef9cp-1",
+    "0x1.da45afe73b3e3p-2"
+   ],
+   "best": "check"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "CO",
+   "opener": "HJ",
+   "opener_type": "lag",
+   "size": 3.0,
+   "ante": 0.0,
+   "table": "maniac",
+   "hand": 48
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.516a6442dafb4p+0",
+    "-0x1.c2fc5b58a5dc3p-3",
+    "-0x1.180874072cdcep+0",
+    "-0x1.40db90d05c5e9p+2"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BTN",
+   "limpers": 3,
+   "limpers_type": "maniac",
+   "ante": 0.0,
+   "table": "maniac",
+   "hand": 32
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "overlimp",
+    "iso to 6",
+    "iso to 7",
+    "iso to 8"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.7d7668bc959b5p-2",
+    "0x1.26325532c828fp+1",
+    "0x1.24475591b3911p+1",
+    "0x1.30d1d698bb42fp+1"
+   ],
+   "best": "iso to 8"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "SB",
+   "opener": "CO",
+   "opener_type": "nit",
+   "size": 3.0,
+   "ante": 0.5,
+   "table": "tag",
+   "hand": 58
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.2b2e87410cd16p-4",
+    "0x1.f16f36cf925f0p+0",
+    "0x1.149ee20ddcc9ap+0",
+    "-0x1.4fe73498e8223p+1"
+   ],
+   "best": "3-bet to 9"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BTN",
+   "limpers": 2,
+   "limpers_type": "weak-tight",
+   "ante": 0.5,
+   "table": "weak-tight",
+   "hand": 40
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "overlimp",
+    "iso to 5",
+    "iso to 6",
+    "iso to 7"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "0x1.ccfa533e0319ap-2",
+    "0x1.fcf4058db684cp+0",
+    "0x1.15578df481697p+1",
+    "0x1.1fdbf31f9399fp+1"
+   ],
+   "best": "iso to 7"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BB",
+   "opener": "SB",
+   "opener_type": "tag",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "tag",
+   "hand": 116
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.9506ac4857457p-5",
+    "0x1.4390bc0460744p-1",
+    "0x1.34c579c9eec72p-6",
+    "-0x1.101acc9a415d8p+2"
+   ],
+   "best": "3-bet to 7.5"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BB",
+   "limpers": 2,
+   "limpers_type": "nit",
+   "ante": 0.5,
+   "table": "station",
+   "hand": 35
+  },
+  "answer": {
+   "actions": [
+    "check",
+    "raise to 5",
+    "raise to 6",
+    "raise to 7"
+   ],
+   "ev": [
+    "0x1.082a8a4154521p+1",
+    "0x1.c4fc16a978d81p+0",
+    "0x1.a3d98feb105a1p+0",
+    "0x1.8f17f2fe3b82bp+0"
+   ],
+   "best": "check"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "HJ",
+   "opener": "UTG",
+   "opener_type": "station",
+   "size": 3.0,
+   "ante": 0.5,
+   "table": "station",
+   "hand": 99
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.ca042377bbe9ap-2",
+    "-0x1.1108ab0fb322ap-1",
+    "-0x1.bc48fbed72b2fp+0",
+    "-0x1.5ffc1aa95a27dp+1"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BB",
+   "limpers": 1,
+   "limpers_type": "weak-tight",
+   "ante": 0.0,
+   "table": "station",
+   "hand": 119
+  },
+  "answer": {
+   "actions": [
+    "check",
+    "raise to 4",
+    "raise to 5",
+    "raise to 6"
+   ],
+   "ev": [
+    "0x1.3f4e7befe907ep-1",
+    "0x1.75201a0ca7768p-1",
+    "0x1.355b9a1159a78p-1",
+    "0x1.07ed73819cc9ap-1"
+   ],
+   "best": "raise to 4"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "HJ",
+   "opener": "UTG",
+   "opener_type": "station",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "standard",
+   "hand": 156
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.4bfbdfdef6d7ep+0",
+    "-0x1.82d0f929f20a8p+0",
+    "-0x1.446cf2ec8b4b5p+1",
+    "-0x1.b2eed482c7101p+1"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "UTG",
+   "limpers": 0,
+   "limpers_type": "maniac",
+   "ante": 0.0,
+   "table": "standard",
+   "hand": 167
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "limp",
+    "open to 2.5",
+    "open to 3",
+    "open to 4"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.99e0a38408633p-1",
+    "-0x1.0d85cb9668e4cp-1",
+    "-0x1.362c610264ef3p-1",
+    "-0x1.4a6196b102fabp-1"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BTN",
+   "opener": "CO",
+   "opener_type": "weak-tight",
+   "size": 3.0,
+   "ante": 0.5,
+   "table": "lag",
+   "hand": 69
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.644543bb543a5p-1",
+    "0x1.658e440c5dd17p-1",
+    "-0x1.2db65695f3ea9p-2",
+    "-0x1.a5e2d197b8c7fp+1"
+   ],
+   "best": "3-bet to 9"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "UTG",
+   "limpers": 0,
+   "limpers_type": "station",
+   "ante": 0.5,
+   "table": "tag",
+   "hand": 75
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "limp",
+    "open to 2.5",
+    "open to 3",
+    "open to 4"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.66ddf964ddf38p-2",
+    "0x1.1dfad7188da4fp+0",
+    "0x1.22d1711a02416p+0",
+    "0x1.358099924bd47p+0"
+   ],
+   "best": "open to 4"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "SB",
+   "opener": "UTG",
+   "opener_type": "maniac",
+   "size": 3.0,
+   "ante": 0.0,
+   "table": "weak-tight",
+   "hand": 77
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.82285adf4ba3bp-1",
+    "-0x1.7d98a53d617d5p-1",
+    "-0x1.bfd6f542fc591p+0",
+    "-0x1.5b09bad99dfb2p+0"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "UTG",
+   "limpers": 0,
+   "limpers_type": "tag",
+   "ante": 0.0,
+   "table": "nit",
+   "hand": 40
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "limp",
+    "open to 2.5",
+    "open to 3",
+    "open to 4"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.3821874f0dcc9p-2",
+    "0x1.0752f3b12418fp-2",
+    "0x1.16984c388cae2p-2",
+    "0x1.9c4fff94be183p-3"
+   ],
+   "best": "open to 3"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BTN",
+   "opener": "HJ",
+   "opener_type": "maniac",
+   "size": 3.0,
+   "ante": 0.5,
+   "table": "nit",
+   "hand": 148
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.3dbab99ceec75p-1",
+    "0x1.37902bff101fap-1",
+    "-0x1.99ea61a7b85a7p-2",
+    "-0x1.2e54a077de76fp+0"
+   ],
+   "best": "3-bet to 9"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BB",
+   "limpers": 3,
+   "limpers_type": "lag",
+   "ante": 0.0,
+   "table": "nit",
+   "hand": 165
+  },
+  "answer": {
+   "actions": [
+    "check",
+    "raise to 6",
+    "raise to 7",
+    "raise to 8"
+   ],
+   "ev": [
+    "0x1.58d8f48f1a742p-1",
+    "-0x1.6dc57b151ede7p+0",
+    "-0x1.df747620b083ep+0",
+    "-0x1.231aa0af55333p+1"
+   ],
+   "best": "check"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BTN",
+   "opener": "CO",
+   "opener_type": "weak-tight",
+   "size": 2.5,
+   "ante": 0.5,
+   "table": "lag",
+   "hand": 117
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.d3f632e0ea671p-2",
+    "0x1.2b3f3794a5a24p-1",
+    "-0x1.5b74e6211afbbp-2",
+    "-0x1.7d9cb7d8248c4p-1"
+   ],
+   "best": "3-bet to 7.5"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "UTG",
+   "limpers": 0,
+   "limpers_type": "lag",
+   "ante": 0.0,
+   "table": "tag",
+   "hand": 140
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "limp",
+    "open to 2.5",
+    "open to 3",
+    "open to 4"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.44002b8101271p-1",
+    "-0x1.68ac4be0948f7p-3",
+    "-0x1.1e900e0981cb2p-2",
+    "-0x1.f5a7ad34031cap-2"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "SB",
+   "opener": "CO",
+   "opener_type": "lag",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "tag",
+   "hand": 105
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.b8967faaf17d7p-2",
+    "0x1.923f4ef86cc14p-5",
+    "-0x1.7025abf811e9ap-1",
+    "-0x1.32ea5d7c689fcp+1"
+   ],
+   "best": "3-bet to 7.5"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BB",
+   "limpers": 3,
+   "limpers_type": "lag",
+   "ante": 0.0,
+   "table": "lag",
+   "hand": 11
+  },
+  "answer": {
+   "actions": [
+    "check",
+    "raise to 6",
+    "raise to 7",
+    "raise to 8"
+   ],
+   "ev": [
+    "0x1.2ff944091c6c2p+0",
+    "0x1.f2b5270cd30c9p+1",
+    "0x1.ecf4be2b3ef2ap+1",
+    "0x1.ec97363342200p+1"
+   ],
+   "best": "raise to 6"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BB",
+   "opener": "SB",
+   "opener_type": "nit",
+   "size": 3.0,
+   "ante": 0.5,
+   "table": "maniac",
+   "hand": 110
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "0x1.304894fc10a82p-1",
+    "0x1.24b11bd0ff7f9p+1",
+    "0x1.820c8d72b21b8p+0",
+    "-0x1.22ceb1f4fd8aep+1"
+   ],
+   "best": "3-bet to 9"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "HJ",
+   "limpers": 1,
+   "limpers_type": "station",
+   "ante": 0.5,
+   "table": "lag",
+   "hand": 98
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "overlimp",
+    "iso to 4",
+    "iso to 5",
+    "iso to 6"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.c3a733abcda85p-3",
+    "0x1.d2b6ca1facee9p-1",
+    "0x1.04e63538ea6cfp+0",
+    "0x1.24c2f5003ae06p+0"
+   ],
+   "best": "iso to 6"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "SB",
+   "opener": "HJ",
+   "opener_type": "station",
+   "size": 3.0,
+   "ante": 0.0,
+   "table": "station",
+   "hand": 83
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 9",
+    "3-bet to 12",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.9f5dcf4078944p-1",
+    "-0x1.4eb2b5ec0f2d1p+0",
+    "-0x1.376b57c94506bp+1",
+    "-0x1.912a32d13a911p+1"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BTN",
+   "limpers": 2,
+   "limpers_type": "lag",
+   "ante": 0.0,
+   "table": "maniac",
+   "hand": 101
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "overlimp",
+    "iso to 5",
+    "iso to 6",
+    "iso to 7"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.3c74acf1b78cep-1",
+    "-0x1.152cf82a2d5b3p+1",
+    "-0x1.43a9c4107f163p+1",
+    "-0x1.76dfbe3b59d25p+1"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "SB",
+   "opener": "UTG",
+   "opener_type": "standard",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "lag",
+   "hand": 121
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.9ebc22335fb4bp-1",
+    "-0x1.530329e1e5f24p-3",
+    "-0x1.0221811af36f2p+0",
+    "-0x1.db103d262f655p+2"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "HJ",
+   "limpers": 0,
+   "limpers_type": "standard",
+   "ante": 0.0,
+   "table": "station",
+   "hand": 60
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "limp",
+    "open to 2.5",
+    "open to 3",
+    "open to 4"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.0d0e2415740c3p-1",
+    "-0x1.7025ae8833436p-2",
+    "-0x1.87c00ce8c1224p-2",
+    "-0x1.9461b3f3e3745p-2"
+   ],
+   "best": "fold"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BB",
+   "opener": "UTG",
+   "opener_type": "standard",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "nit",
+   "hand": 163
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.9ec41aefb3043p-2",
+    "0x1.867a3f7015536p-2",
+    "-0x1.a17ae0f46fe86p-2",
+    "-0x1.63eb6f70890fbp+2"
+   ],
+   "best": "3-bet to 7.5"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BB",
+   "limpers": 1,
+   "limpers_type": "lag",
+   "ante": 0.5,
+   "table": "lag",
+   "hand": 35
+  },
+  "answer": {
+   "actions": [
+    "check",
+    "raise to 4",
+    "raise to 5",
+    "raise to 6"
+   ],
+   "ev": [
+    "0x1.c34088dfd5980p+0",
+    "0x1.3a896339d6623p+1",
+    "0x1.37aa55f2c3247p+1",
+    "0x1.3902ef7fc2575p+1"
+   ],
+   "best": "raise to 4"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "BTN",
+   "opener": "HJ",
+   "opener_type": "nit",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "standard",
+   "hand": 24
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.f3bb2ad89512fp-1",
+    "0x1.0dd51e5d75191p-3",
+    "-0x1.3281f84e45c36p-1",
+    "-0x1.4f5dd66b641b0p+2"
+   ],
+   "best": "3-bet to 7.5"
+  }
+ },
+ {
+  "case": {
+   "kind": "spot",
+   "seat": "BB",
+   "limpers": 1,
+   "limpers_type": "weak-tight",
+   "ante": 0.0,
+   "table": "tag",
+   "hand": 63
+  },
+  "answer": {
+   "actions": [
+    "check",
+    "raise to 4",
+    "raise to 5",
+    "raise to 6"
+   ],
+   "ev": [
+    "0x1.5805943ba32f4p-1",
+    "0x1.a0d2e99b07042p-1",
+    "0x1.6bc6e47ac7b1fp-1",
+    "0x1.3920e0541f7f4p-1"
+   ],
+   "best": "raise to 4"
+  }
+ },
+ {
+  "case": {
+   "kind": "open",
+   "seat": "SB",
+   "opener": "BTN",
+   "opener_type": "nit",
+   "size": 2.5,
+   "ante": 0.0,
+   "table": "maniac",
+   "hand": 61
+  },
+  "answer": {
+   "actions": [
+    "fold",
+    "call",
+    "3-bet to 7.5",
+    "3-bet to 10",
+    "jam"
+   ],
+   "ev": [
+    "0x0.0p+0",
+    "-0x1.60ee2c794acc0p-1",
+    "0x1.7cf5c78453f0cp-3",
+    "-0x1.2727c8cc93b8dp-1",
+    "-0x1.63e74f856f9d9p+2"
+   ],
+   "best": "3-bet to 7.5"
+  }
+ }
+]
