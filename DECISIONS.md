@@ -5045,4 +5045,6 @@ flats. Folding all but the top 2% pays any hand that flats. A share in between w
 to these two hands, which DECISION 11 rules out. A model where the squeezer answers the hero's range is the real fix.
 
 **Recorded with Ian's approval (2026-12-09):** Ian asked for the opening ranges directly on 2026-12-09, and they
-were published as a private artifact outside the repo despite DECISIONS 11's hold.
+were published as a private artifact outside the repo despite DECISIONS 11's hold. Later that day Ian asked to keep
+them for study: the two charts, drawn like his example, are `docs/img/clubwpt-open-100.png` and `clubwpt-open-50.png`
+(e9b9422, 40,000 deals; the blinds are marked untrusted). Study away from the table only (DECISIONS 69).
