@@ -5068,3 +5068,31 @@ The details below were **decided without Ian** and are reversible. Not a model c
 - **Preflop why lines.** A push/fold answer says what the jam (or call) earns against folding. A model answer
   says how the model mixes its actions. Call, fold, bet and check keep their pot-odds line (`live/explain.py`)
   unchanged.
+
+### 75. The flop library never runs while ClubWPT is open (2026-12-09)
+
+**Ian's answer (2026-12-09):** run the SRP100 library with no fixed stop time, because he will open ClubWPT at
+some point. Showdown never runs while the client is open (DECISIONS 13, 69). This amends DECISIONS 40's "Runs".
+Not a model change: no gate.
+- `showdown postflop library build` refuses to start while a process whose name contains "club" or "wpt" runs
+  (`library.clubwpt_open`, from `tasklist`). Before each flop it checks again, next to the AC check, and stops
+  when one appears.
+- A flop in progress is stopped too. `bridge.solve` takes a `stop` callback, asks it every 5 s, kills the bridge
+  when it says so, and raises a `BridgeError`. That flop stays out of the manifest and is retried next run.
+  Without `stop`, a solve behaves as before.
+- It worked the first night: Ian opened ClubWPT Gold at 22:35 and the SRP100 run stopped itself.
+
+### 76. Review findings 9 and 10 change no answer; closed without a gate (2026-12-09)
+
+**Ian's pick (2026-12-09):** fix review findings 9 and 10 (`docs/review-2026-12-07.md`), with a gate if the math
+changes. Repro first: neither failed, so neither has a fix or a gate, and no engine code changed.
+- **9.** The hand-history review keeps only how many players limped, and the engine seats them nearest the hero.
+  A limper's seat reaches an answer only through R: whether it acts after the hero postflop. Every seat ahead
+  that can limp sits on the same side of the hero, the limp prior goes by kind, and the deal seed has no seats.
+  With the limpers moved to the seats farthest from the hero, every EV matches to the bit in six spots across
+  both formats (`test_finding_9_where_the_limpers_sat_moves_no_answer`).
+- **10.** For an exact combo, `_share` reads `M[hero class, villain class]`. Every combo of a class meets the
+  live combos of any whole villain class in the same suit patterns, so `M[i, j]` is that combo's exact equity
+  (DECISIONS 36's argument, now tested for A5s, 72o and KK against all 169 classes). A deal whose cards collide
+  with the combo already gets weight 0. The class average drifts only for a partial-class `limp_range`, which
+  no profile file uses.
