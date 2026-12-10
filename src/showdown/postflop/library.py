@@ -12,6 +12,7 @@ import gzip
 import json
 import random
 import statistics
+import subprocess
 import sys
 from collections.abc import Callable
 
@@ -108,6 +109,20 @@ def on_ac_power() -> bool:
     return status.ACLineStatus == 1
 
 
+def _running() -> list[str]:
+    """Image names of the running processes on Windows; none elsewhere."""
+    if sys.platform != "win32":
+        return []
+    command = ["tasklist", "/fo", "csv", "/nh"]
+    out = subprocess.run(command, capture_output=True, text=True, errors="replace").stdout
+    return [line.split(",")[0].strip('"') for line in out.splitlines() if line]
+
+
+def clubwpt_open() -> bool:
+    """True while a process named like the ClubWPT client runs (DECISIONS 75)."""
+    return any("club" in name.lower() or "wpt" in name.lower() for name in _running())
+
+
 def _keep_awake(on: bool) -> None:
     """Ask Windows not to sleep while the run lasts (ES_CONTINUOUS | ES_SYSTEM_REQUIRED)."""
     if sys.platform == "win32":
@@ -164,10 +179,15 @@ def build(
                     raise LibraryError("not on AC power: plug in before a library run")
                 log("stopping: the laptop went on battery")
                 break
+            if clubwpt_open():
+                if solved + failed == 0:
+                    raise LibraryError("ClubWPT is open: close it before a library run")
+                log("stopping: ClubWPT opened")
+                break
             name = cards_str(flop)
             spot = FlopSpot.make(pot_type, stack, name)
             try:
-                result = bridge.solve(spot.spec(report=NODES))
+                result = bridge.solve(spot.spec(report=NODES), stop=clubwpt_open)
             except bridge.BridgeError as error:
                 failed += 1
                 log(f"{name}: FAILED, will retry next run: {str(error).splitlines()[0]}")

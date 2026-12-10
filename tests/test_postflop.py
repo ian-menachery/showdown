@@ -6,6 +6,7 @@ Everything that runs the bridge is in test_gate_x.py (slow).
 import datetime as dt
 import itertools
 import json
+import subprocess
 
 import pytest
 
@@ -203,6 +204,7 @@ def fake_library(tmp_path, monkeypatch):
     monkeypatch.setattr(bridge, "binary_sha256", lambda: "a" * 64)
     monkeypatch.setattr(bridge, "solve", _fake_solve)
     monkeypatch.setattr(library, "on_ac_power", lambda: True)
+    monkeypatch.setattr(library, "clubwpt_open", lambda: False)
     monkeypatch.setattr(library, "_keep_awake", lambda on: None)
     return tmp_path
 
@@ -249,6 +251,82 @@ def test_library_build_stops_and_refuses(fake_library, monkeypatch) -> None:
     monkeypatch.setattr(bridge, "binary_sha256", lambda: "b" * 64)
     with pytest.raises(library.LibraryError, match="another bridge binary"):
         library.build("3BP100", log=log.append)
+
+
+def test_library_build_never_runs_while_clubwpt_is_open(fake_library, monkeypatch) -> None:
+    """DECISIONS 75: showdown never runs while the ClubWPT client is open (DECISIONS 13, 69)."""
+    log: list[str] = []
+    monkeypatch.setattr(library, "clubwpt_open", lambda: True)
+    with pytest.raises(library.LibraryError, match="ClubWPT is open"):
+        library.build("SRP25", log=log.append)
+    client = iter([False, True])
+    monkeypatch.setattr(library, "clubwpt_open", lambda: next(client))
+    assert library.build("SRP25", log=log.append) == 1
+    assert "ClubWPT opened" in log[-2]
+    # A flop in progress is stopped by the same check, and retried next run.
+    stops = []
+
+    def stopped(spec, *, stop=None, **_):
+        stops.append(stop)
+        raise bridge.BridgeError("the solve was stopped")
+
+    monkeypatch.setattr(library, "clubwpt_open", lambda: False)
+    monkeypatch.setattr(bridge, "solve", stopped)
+    assert library.build("SRP25", max_flops=1, log=log.append) == 0
+    assert stops == [library.clubwpt_open] and len(library.manifest("SRP25")) == 1
+
+
+def test_clubwpt_open_matches_the_client_by_name(monkeypatch) -> None:
+    assert isinstance(library.clubwpt_open(), bool)
+    monkeypatch.setattr(library, "_running", lambda: ["explorer.exe", "ClubWPT Gold.exe"])
+    assert library.clubwpt_open()
+    monkeypatch.setattr(library, "_running", lambda: ["explorer.exe", "python.exe"])
+    assert not library.clubwpt_open()
+
+
+class _SlowBridge:
+    """A fake bridge process: `communicate` times out `waits` times, then returns `out`."""
+
+    def __init__(self, waits: int, out: str = "{}") -> None:
+        self.waits, self.out = waits, out
+        self.inputs, self.killed, self.returncode = [], False, None
+
+    def __call__(self, *args, **kwargs):
+        return self
+
+    def communicate(self, input=None, timeout=None):
+        self.inputs.append(input)
+        if self.killed:
+            return "", ""
+        if self.waits:
+            self.waits -= 1
+            raise subprocess.TimeoutExpired("bridge", timeout)
+        self.returncode = 0
+        return self.out, ""
+
+    def kill(self) -> None:
+        self.killed = True
+
+
+def test_bridge_solve_checks_stop_while_it_runs(monkeypatch, tmp_path) -> None:
+    exe = tmp_path / "bridge.exe"
+    exe.write_text("")
+    monkeypatch.setattr(bridge, "EXE", exe)
+    slow = _SlowBridge(waits=2, out='{"ok": 1}')
+    monkeypatch.setattr(bridge.subprocess, "Popen", slow)
+    assert bridge.solve({"a": 1}, stop=lambda: False) == {"ok": 1}
+    assert slow.inputs == ['{"a": 1}', None, None]  # the spec is sent once
+    slow = _SlowBridge(waits=5)
+    monkeypatch.setattr(bridge.subprocess, "Popen", slow)
+    asks = iter([False, True])
+    with pytest.raises(bridge.BridgeError, match="stopped"):
+        bridge.solve({"a": 1}, stop=lambda: next(asks))
+    assert slow.killed and len(slow.inputs) == 3
+    slow = _SlowBridge(waits=5)
+    monkeypatch.setattr(bridge.subprocess, "Popen", slow)
+    with pytest.raises(bridge.BridgeError, match="longer than 0 s"):
+        bridge.solve({"a": 1}, timeout=0.0)
+    assert slow.killed
 
 
 def test_library_commands(fake_library, monkeypatch, capsys) -> None:

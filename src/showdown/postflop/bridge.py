@@ -6,6 +6,8 @@ import hashlib
 import json
 import os
 import subprocess
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -19,6 +21,8 @@ TOOLCHAIN = "1.100.0-x86_64-pc-windows-gnu"
 CARGO_BIN = Path.home() / ".cargo" / "bin"
 RUSTFLAGS = "-A dangerous_implicit_autorefs"
 """Rust 1.100 denies this lint, which the 2023 solver trips; Ian chose to allow it (Gate S4)."""
+POLL = 5.0
+"""Seconds between checks of a running solve's `stop` and timeout."""
 
 
 class BridgeError(RuntimeError):
@@ -58,8 +62,15 @@ def binary_sha256() -> str:
     return hashlib.sha256(EXE.read_bytes()).hexdigest()
 
 
-def solve(spec: dict, *, timeout: float = 1800.0, cache: Path | None = None) -> dict:
-    """Run one solve. With `cache`, reuse a result for the same spec and the same binary."""
+def solve(
+    spec: dict,
+    *,
+    timeout: float = 1800.0,
+    cache: Path | None = None,
+    stop: Callable[[], bool] | None = None,
+) -> dict:
+    """Run one solve. With `cache`, reuse a result for the same spec and the same binary.
+    `stop` is asked every POLL seconds; when it says so, the solve is killed (DECISIONS 75)."""
     key = None
     if cache is not None:
         text = json.dumps(spec, sort_keys=True) + binary_sha256()
@@ -68,15 +79,26 @@ def solve(spec: dict, *, timeout: float = 1800.0, cache: Path | None = None) -> 
             return json.loads(key.read_text(encoding="utf-8"))
     if not EXE.exists():
         raise BridgeError(f"{EXE} is missing: run `showdown postflop build`")
-    try:
-        proc = subprocess.run(
-            [str(EXE)], input=json.dumps(spec), capture_output=True, text=True, timeout=timeout
-        )
-    except subprocess.TimeoutExpired as error:
-        raise BridgeError(f"the solve took longer than {timeout:g} s") from error
+    pipe = subprocess.PIPE
+    proc = subprocess.Popen([str(EXE)], stdin=pipe, stdout=pipe, stderr=pipe, text=True)
+    end = time.monotonic() + timeout
+    send = json.dumps(spec)
+    while True:
+        try:
+            out, err = proc.communicate(send, timeout=POLL)
+            break
+        except subprocess.TimeoutExpired:
+            send = None  # sent once; asking again would raise
+        late = time.monotonic() >= end
+        if late or (stop is not None and stop()):
+            proc.kill()
+            proc.communicate()
+            raise BridgeError(
+                f"the solve took longer than {timeout:g} s" if late else "the solve was stopped"
+            )
     if proc.returncode != 0:
-        raise BridgeError("the bridge failed:\n" + proc.stderr[-2000:])
-    result = json.loads(proc.stdout)
+        raise BridgeError("the bridge failed:\n" + err[-2000:])
+    result = json.loads(out)
     if key is not None:
         key.parent.mkdir(parents=True, exist_ok=True)
         key.write_text(json.dumps(result), encoding="utf-8")
