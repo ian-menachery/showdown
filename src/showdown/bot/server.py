@@ -23,6 +23,7 @@ from showdown.bot.sessions import (
     SixmaxSession,
 )
 from showdown.history import history
+from showdown.live import advice_log
 from showdown.postflop.drill import LibraryEmpty
 from showdown.sixmax_drill import LOG_DIR
 
@@ -54,6 +55,8 @@ class App:
     leduc: LeducStrategy
     log_dir: Path = LOG_DIR
     """Where the trainer's drill logs go (DECISIONS 62)."""
+    live_log: Path | None = None
+    """The /live hand log (DECISIONS 74); `showdown play` sets it, tests leave it off."""
     token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     sessions: dict[str, object] = field(default_factory=dict)
     locks: dict[str, threading.Lock] = field(default_factory=dict)
@@ -164,7 +167,30 @@ class App:
         except (SpotError, ValueError, KeyError) as error:
             raise PlayError(f"bad spot: {error}") from None
         line = why(suggestion, pot_bb=spot.pot_bb, to_call_bb=spot.to_call_bb)
-        return {"suggestion": suggestion.as_dict(), "why": line}
+        return self._logged(spot.describe(), suggestion.as_dict(), line)
+
+    def _logged(self, spot: dict, suggestion: dict, line: str | None) -> dict:
+        logged = None
+        if self.live_log is not None:
+            logged = advice_log.append(self.live_log, spot, suggestion, line)
+        return {"suggestion": suggestion, "why": line, "logged": logged}
+
+    def took(self, body: dict) -> dict:
+        """What Ian did for a logged suggestion (DECISIONS 74)."""
+        if self.live_log is None:
+            raise PlayError("the hand log is off")
+        for_time = body.get("for")
+        if not isinstance(for_time, str):
+            raise PlayError("for must be the suggestion's logged time")
+        try:
+            advice_log.took(self.live_log, for_time, str(body.get("took")))
+        except ValueError as error:
+            raise PlayError(str(error)) from None
+        return {}
+
+    def live_entries(self, body: dict) -> dict:
+        """The hand log for the Review tab, newest first."""
+        return {"entries": advice_log.read(self.live_log) if self.live_log else []}
 
     def multiway(self, body: dict) -> dict:
         """Approximate postflop advice with 2 to 5 opponents, each on a top-N% range (DECISIONS 67)."""
@@ -199,7 +225,15 @@ class App:
         except (ValueError, KeyError, TypeError) as error:
             raise PlayError(f"bad spot: {error}") from None
         line = why(suggestion, pot_bb=pot, to_call_bb=to_call)
-        return {"suggestion": suggestion.as_dict(), "why": line}
+        spot = {
+            "hero": str(body.get("hero", "")).strip(),
+            "board": str(body.get("board", "")).strip(),
+            "opponents": opponents,
+            "top": top,
+            "pot_bb": pot,
+            "to_call_bb": to_call,
+        }
+        return self._logged(spot, suggestion.as_dict(), line)
 
     def sixmax(self, body: dict) -> dict:
         """One six-max preflop spot (unopened, limped or facing an open) against player types:
@@ -360,6 +394,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/advise": app.advise,
             "/api/sixmax": app.sixmax,
             "/api/multiway": app.multiway,
+            "/api/took": app.took,
+            "/api/live-log": app.live_entries,
         }
         path = urlparse(self.path).path
         route = routes.get(path)

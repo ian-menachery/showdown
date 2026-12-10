@@ -37,6 +37,12 @@
   .hidden { display: none; }
   ul { margin: 6px 0; padding-left: 18px; }
   pre { white-space: pre-wrap; font: 13px/1.4 ui-monospace, Consolas, monospace; margin: 10px 0 0; }
+  .panel { display: grid; grid-template-columns: 8.5em 1fr; gap: 4px 12px; margin: 6px 0; }
+  .panel dt { color: var(--muted); font-size: 13px; }
+  .panel dd { margin: 0; }
+  .did { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  .did button { padding: 4px 10px; background: transparent; color: var(--accent); }
+  .did button.on { background: var(--accent); color: var(--accent-ink); }
 </style>
 </head>
 <body>
@@ -76,8 +82,8 @@
   <section id="out" class="hidden">
     <h2>Suggestion</h2>
     <p class="head" id="head"></p>
-    <ul id="lines"></ul>
-    <p class="note" id="source"></p>
+    <dl class="panel" id="panel"></dl>
+    <div class="did" id="did"></div>
   </section>
 
   <section>
@@ -118,7 +124,11 @@
     </div>
     <p class="error" id="w-error"></p>
     <div class="row"><button id="w-go">Advise</button></div>
-    <pre id="w-out" class="hidden"></pre>
+    <div id="w-out" class="hidden">
+      <p class="head" id="w-head"></p>
+      <dl class="panel" id="w-panel"></dl>
+      <div class="did" id="w-did"></div>
+    </div>
   </section>
 </main>
 <script>
@@ -138,32 +148,61 @@ async function advise() {
       body: JSON.stringify(body) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || response.statusText);
-    render(data.suggestion, data.why);
+    render("", data);
   } catch (e) {
     $("out").classList.add("hidden");
     $("error").textContent = e.message;
   }
 }
 
-function render(s, why) {
+const pct = (x) => `${(100 * x).toFixed(1)}%`;
+
+// The reasoning panel (DECISIONS 74): one labelled row per reason, for the heads-up and multiway answers.
+function render(p, data) {
+  const s = data.suggestion;
   const size = s.size_bb ? ` ${s.size_bb.toFixed(1)} bb` : "";
-  $("head").textContent = s.action ? s.action.toUpperCase() + size : "No suggestion";
-  const lines = [];
-  if (why) lines.push(why);
-  if (s.evs) lines.push("EV (bb): " + Object.entries(s.evs).map(([k, v]) => `${k} ${v >= 0 ? "+" : ""}${v.toFixed(3)}`).join(", "));
-  if (s.mix) lines.push("Mix: " + Object.entries(s.mix).filter(([, v]) => v >= 0.005).map(([k, v]) => `${k} ${(100 * v).toFixed(0)}%`).join(", "));
+  $(p + "head").textContent = s.action ? s.action.toUpperCase() + size : "No suggestion";
+  const rows = [];
+  if (data.why) rows.push(["Why", data.why]);
   if (s.equity !== null && s.equity !== undefined) {
     const se = s.se ? ` ± ${(100 * s.se).toFixed(1)}` : "";
-    const need = s.threshold !== null && s.threshold !== undefined ? ` (needs ${(100 * s.threshold).toFixed(1)}%)` : "";
-    lines.push(`Equity ${(100 * s.equity).toFixed(1)}%${se}${need}` + (s.villain_range ? ` vs ${s.villain_range}` : ""));
+    const need = s.threshold !== null && s.threshold !== undefined ? `, needs ${pct(s.threshold)}` : "";
+    rows.push(["Equity", `${pct(s.equity)}${se}${need}`]);
   }
-  const items = lines.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; });
-  for (const n of s.notes || []) {
-    const li = document.createElement("li"); li.className = "warn"; li.textContent = "! " + n; items.push(li);
-  }
-  $("lines").replaceChildren(...items);
-  $("source").textContent = `${s.street}: ${s.source}; ${Math.round(s.elapsed_ms)} ms`;
-  $("out").classList.remove("hidden");
+  if (s.villain_range) rows.push(["Range assumed", s.villain_range]);
+  if (s.evs) rows.push(["EV (bb)", Object.entries(s.evs).map(([k, v]) => `${k} ${v >= 0 ? "+" : ""}${v.toFixed(3)}`).join(", ")]);
+  if (s.mix) rows.push(["Mix", Object.entries(s.mix).filter(([, v]) => v >= 0.005).map(([k, v]) => `${k} ${(100 * v).toFixed(0)}%`).join(", ")]);
+  for (const n of s.notes || []) rows.push(["Note", "! " + n, "warn"]);
+  rows.push(["Source", `${s.street}: ${s.source}${s.elapsed_ms ? `; ${Math.round(s.elapsed_ms)} ms` : ""}`, "note"]);
+  $(p + "panel").replaceChildren(...rows.flatMap(([k, v, cls]) => {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v; if (cls) dd.className = cls;
+    return [dt, dd];
+  }));
+  didButtons(p, data.logged);
+  $(p + "out").classList.remove("hidden");
+}
+
+// "You did": an optional tap, logged against the suggestion's time (DECISIONS 74).
+function didButtons(p, logged) {
+  const box = $(p + "did");
+  if (!logged) { box.replaceChildren(); return; }
+  const label = document.createElement("span"); label.className = "note"; label.textContent = "You did:";
+  const buttons = ["fold", "check", "call", "bet", "raise", "jam"].map((a) => {
+    const b = document.createElement("button"); b.textContent = a;
+    b.onclick = async () => {
+      try {
+        const response = await fetch("/api/took", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Showdown-Token": TOKEN },
+          body: JSON.stringify({ for: logged, took: a }) });
+        if (!response.ok) throw new Error((await response.json()).error || response.statusText);
+        for (const other of buttons) other.classList.toggle("on", other === b);
+      } catch (e) { label.textContent = `Not saved: ${e.message}`; }
+    };
+    return b;
+  });
+  box.replaceChildren(label, ...buttons);
 }
 
 for (const [value, name] of [["standard", "Standard"], ["nit", "Nit"], ["tag", "TAG"], ["lag", "LAG"],
@@ -206,12 +245,7 @@ $("w-go").onclick = async () => {
       body: JSON.stringify(body) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || response.statusText);
-    const x = data.suggestion;
-    $("w-out").textContent = [
-      `${x.street}: ${x.action}${x.size_bb ? " " + x.size_bb + " bb" : ""}`,
-      `equity ${(100 * x.equity).toFixed(1)}% (+/- ${(100 * x.se).toFixed(1)}), needs ${(100 * x.threshold).toFixed(1)}%`,
-      ...(data.why ? [data.why] : []), x.villain_range, x.source, ...x.notes].join("\n");
-    $("w-out").classList.remove("hidden");
+    render("w-", data);
   } catch (e) {
     $("w-out").classList.add("hidden");
     $("w-error").textContent = e.message;

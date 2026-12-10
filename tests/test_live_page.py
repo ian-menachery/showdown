@@ -215,3 +215,85 @@ def test_the_why_line_comes_with_postflop_advice(server) -> None:
         },
     )
     assert status == 200 and (data["why"] is None or data["why"].startswith("Nothing to call."))
+
+
+def _api(srv, path, body, token=True):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-Showdown-Token"] = srv.app.token
+    request = urllib.request.Request(
+        srv.url.rstrip("/") + path, data=json.dumps(body).encode(), headers=headers, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read())
+
+
+@pytest.fixture
+def logged(tmp_path):
+    """A server that writes the hand log (DECISIONS 74) to a temporary file."""
+    log = tmp_path / "advice.jsonl"
+    srv = PlayServer(App(PushFoldStrategy.load(), LeducStrategy.load(), live_log=log), 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield srv, log
+    srv.shutdown()
+    srv.server_close()
+
+
+def _lines(log):
+    return [json.loads(line) for line in log.read_text("utf-8").splitlines()]
+
+
+def test_each_suggestion_is_logged_with_its_why(logged) -> None:
+    srv, log = logged
+    status, data = _api(srv, "/api/advise", {"hero": "AsKd", "seat": "sb", "stack": "8"})
+    assert status == 200 and data["logged"]
+    status, data = _api(
+        srv, "/api/multiway", {"hero": "AsAh", "board": "Ad7c2d", "pot": "10", "to_call": "5"}
+    )
+    assert status == 200
+    first, second = _lines(log)
+    assert first["suggestion"]["action"] == "jam" and first["spot"]["seat"] == "sb"
+    assert sorted(first["spot"]["hero"]) == sorted("AsKd") and first["why"].startswith("EV: jam")
+    assert second["suggestion"]["action"] == "call" and second["spot"]["board"] == "Ad7c2d"
+    assert second["time"] == data["logged"]
+
+
+def test_what_ian_did_is_appended_and_merged_newest_first(logged) -> None:
+    srv, log = logged
+    _, a = _api(srv, "/api/advise", {"hero": "AsKd", "seat": "sb", "stack": "8"})
+    _, b = _api(srv, "/api/advise", {"hero": "7c2d", "seat": "sb", "stack": "8"})
+    status, _ = _api(srv, "/api/took", {"for": a["logged"], "took": "fold"})
+    assert status == 200
+    with log.open("a", encoding="utf-8") as f:
+        f.write("not json\n")
+    status, data = _api(srv, "/api/live-log", {})
+    assert status == 200
+    newest, oldest = data["entries"]
+    assert newest["time"] == b["logged"] and newest["took"] is None
+    assert oldest["time"] == a["logged"] and oldest["took"] == "fold"
+    assert len(log.read_text("utf-8").splitlines()) == 4  # nothing rewritten: 2 + 1 + the bad line
+
+
+@pytest.mark.parametrize(
+    "body", [{"for": "x", "took": "dance"}, {"for": 3, "took": "fold"}, {"took": "fold"}]
+)
+def test_a_bad_took_is_a_400(logged, body) -> None:
+    status, data = _api(logged[0], "/api/took", body)
+    assert status == 400 and "error" in data
+
+
+def test_no_log_by_default(server, tmp_path) -> None:
+    status, data = _api(server, "/api/advise", {"hero": "AsKd", "seat": "sb", "stack": "8"})
+    assert status == 200 and data["logged"] is None
+    assert _api(server, "/api/live-log", {}) == (200, {"entries": []})
+    status, _ = _api(server, "/api/took", {"for": "x", "took": "fold"})
+    assert status == 400
+
+
+@pytest.mark.parametrize("path", ["/api/took", "/api/live-log"])
+def test_the_log_routes_need_the_token(logged, path) -> None:
+    status, _ = _api(logged[0], path, {}, token=False)
+    assert status == 403

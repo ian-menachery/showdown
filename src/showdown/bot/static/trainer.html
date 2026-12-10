@@ -113,6 +113,17 @@
     <pre id="review-report"></pre>
     <div id="review-leaks"></div>
   </section>
+  <section>
+    <h2>Live log</h2>
+    <p class="note">Each suggestion the <a href="/live">/live</a> page gave, newest first, with what you did
+       when you tapped it. Kept in data/live/advice.jsonl on this machine only.</p>
+    <div class="row"><button id="live-go">Load</button></div>
+    <p class="error" id="live-error"></p>
+    <table class="ev hidden" id="live-table">
+      <thead><tr><th>Time</th><th>Spot</th><th>Suggested</th><th>You did</th><th>Why</th></tr></thead>
+      <tbody id="live-rows"></tbody>
+    </table>
+  </section>
   </div>
 
   <div id="trainer-tab">
@@ -400,6 +411,37 @@ $("review-go").onclick = async () => {
   } catch (e) {
     $("review-status").textContent = "";
     $("review-error").textContent = e.message;
+  }
+};
+
+// The /live hand log (DECISIONS 74), newest first; "You did" is marked when it differs.
+$("live-go").onclick = async () => {
+  $("live-error").textContent = "";
+  try {
+    const { entries } = await api("/api/live-log", {});
+    if (!entries.length) throw new Error("No /live suggestions logged yet.");
+    $("live-rows").replaceChildren(...entries.map((e) => {
+      const s = e.suggestion, p = e.spot;
+      const who = p.seat ? p.seat.toUpperCase() : `${p.opponents} opponents`;
+      const cells = [
+        new Date(e.time).toLocaleString(),
+        `${p.hero}${p.board ? " on " + p.board : ""}, ${who}, pot ${p.pot_bb}, to call ${p.to_call_bb}`,
+        s.action ? s.action + (s.size_bb ? ` ${s.size_bb} bb` : "") : "none",
+        e.took || "",
+        e.why || s.source,
+      ];
+      const tr = document.createElement("tr");
+      cells.forEach((text, i) => {
+        const td = document.createElement("td"); td.textContent = text;
+        if (i === 3 && e.took && e.took !== s.action) td.className = "warn";
+        tr.appendChild(td);
+      });
+      return tr;
+    }));
+    $("live-table").classList.remove("hidden");
+  } catch (e) {
+    $("live-table").classList.add("hidden");
+    $("live-error").textContent = e.message;
   }
 };
 </script>

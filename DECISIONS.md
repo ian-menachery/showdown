@@ -5048,3 +5048,23 @@ to these two hands, which DECISION 11 rules out. A model where the squeezer answ
 were published as a private artifact outside the repo despite DECISIONS 11's hold. Later that day Ian asked to keep
 them for study: the two charts, drawn like his example, are `docs/img/clubwpt-open-100.png` and `clubwpt-open-50.png`
 (e9b9422, 40,000 deals; the blinds are marked untrusted). Study away from the table only (DECISIONS 69).
+
+### 74. The /live reasoning panel and its hand log in the Review tab (2026-12-09)
+
+**Ian's pick (2026-12-09):** roadmap Goal 2 step 4, the reasoning panel plus the hand log feeding the Review tab.
+The details below were **decided without Ian** and are reversible. Not a model change: no gate.
+
+- **The log** is DECISIONS 32's: one JSON line per suggestion in the gitignored `data/live/advice.jsonl`, with the
+  time, the spot and the suggestion, now with the why line too. `showdown play` writes it for the /live page's
+  heads-up and multiway answers. The six-max preflop section is engine text, not a suggestion, and isn't logged.
+  The server writes the log, so the `Advisor` is unchanged.
+- **What Ian did.** DECISIONS 32 planned for "the action Ian actually took". On /live it's an optional tap
+  after a suggestion ("You did: fold, check, call, bet, raise, jam"). The tap appends a line
+  `{"time", "took", "for"}`, where `for` is the suggestion's time. The log is append-only; no line is rewritten.
+- **The Review tab** gets a "Live log" list: newest first, with the time, the spot, the suggestion, what Ian did
+  (marked when it differs) and why. It shows no new statistics. Bad lines are skipped.
+- **The reasoning panel** shows the heads-up and multiway answers as labelled rows: action, why, equity against
+  what's needed, the assumed range, EVs or mix, notes, and the source with its time in ms.
+- **Preflop why lines.** A push/fold answer says what the jam (or call) earns against folding. A model answer
+  says how the model mixes its actions. Call, fold, bet and check keep their pot-odds line (`live/explain.py`)
+  unchanged.

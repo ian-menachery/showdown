@@ -320,7 +320,11 @@ def _play(args: argparse.Namespace) -> int:
     from showdown.bot.policy import LeducStrategy, PushFoldStrategy
     from showdown.bot.server import App, PlayServer
 
-    app = App(PushFoldStrategy.load(args.pushfold), LeducStrategy.load(args.leduc))
+    app = App(
+        PushFoldStrategy.load(args.pushfold),
+        LeducStrategy.load(args.leduc),
+        live_log=Path("data/live/advice.jsonl"),  # DECISIONS 32, 74; gitignored
+    )
     server = PlayServer(app, args.port)
     print(f"showdown play: {server.url}  (127.0.0.1 only; Ctrl+C to stop)")
     print(f"six-max exploit trainer: {server.url}trainer")
