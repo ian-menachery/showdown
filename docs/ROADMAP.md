@@ -42,8 +42,8 @@ tools (page choice, sheet, warm-up) are not built. The last try, a squeeze fix (
 (72o flats opens once squeezers fold to a jam). Ian chose to stop: the limit is the result.
 
 Not started: Goal 1 step 6 to 7 (site write-up); Goal 3 step 1 (Ian's try-out); Goal 2
-step 3 tracker multiway and step 4 (reasoning panel). Review findings still open: 9 and 10 (poker math, need a
-pre-registered gate).
+step 3 tracker multiway and step 4 (reasoning panel). Review findings 9 and 10 are closed (2026-12-09,
+DECISIONS 76): their repros showed no answer change, so they needed no gate.
 
 ## Goal 1: impressive and reliable (about 14 h)
 

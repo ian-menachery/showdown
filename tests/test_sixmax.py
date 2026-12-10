@@ -1,12 +1,15 @@
 """The six-max spot engine's pieces and `showdown sixmax` (DECISIONS 53)."""
 
+from collections import Counter
+
 import numpy as np
 import pytest
 from test_gate_m import profile
 
 from showdown import sixmax as S
 from showdown.cli import main
-from showdown.equity.cards import class_index
+from showdown.equity.cards import CLASS_COMBOS, class_index
+from showdown.equity.exact import canonical_pair
 
 
 def test_spot_rules() -> None:
@@ -53,6 +56,52 @@ def test_a_blocked_hand_is_refused() -> None:
     p = profile(limp_range="AsKs")
     with pytest.raises(ValueError, match="no deal"):
         S.answer(S.Spot("BTN", 1), p, S.parse_hand("AsKs"), samples=200)
+
+
+def _far(self: S.Spot) -> list[tuple[str, str]]:
+    """`Spot.opponents` with the limpers in the seats farthest from the hero, not the nearest."""
+    f = self.fmt
+    hero = f.seats.index(self.seat)
+    behind = [(f.kinds.get(s, "behind"), s) for s in f.seats[hero + 1 :]]
+    ahead = [s for s in f.seats[:hero] if s not in f.posts]
+    return behind + [("limper", s) for s in ahead[: self.limpers]]
+
+
+def test_finding_9_where_the_limpers_sat_moves_no_answer(monkeypatch) -> None:
+    """Review finding 9, closed (DECISIONS 76): the review keeps only how many players limped, and the
+    engine seats them nearest the hero. Seated anywhere else ahead, every EV is the same to the bit."""
+    spots = [S.Spot("CO", 1), S.Spot("BTN", 2), S.Spot("SB", 2), S.Spot("BB", 3)]
+    spots += [
+        S.Spot("CO", 2, 0.2, fmt=S.CLUBWPT8, stack=50.0),
+        S.Spot("STR", 3, 0.2, fmt=S.CLUBWPT8),
+    ]
+    hands = (class_index("AKo"), class_index("72o"))
+    near = [[S.answer(spot, profile(), h, samples=1_000).ev for h in hands] for spot in spots]
+    monkeypatch.setattr(S.Spot, "opponents", _far)
+    assert S.Spot("CO", 1).opponents()[-1] == ("limper", "UTG")
+    far = [[S.answer(spot, profile(), h, samples=1_000).ev for h in hands] for spot in spots]
+    for spot, a, b in zip(spots, near, far, strict=True):
+        assert all(np.array_equal(x, y) for x, y in zip(a, b, strict=True)), spot
+
+
+def test_finding_10_an_exact_combo_has_its_class_equity_against_a_whole_class() -> None:
+    """Review finding 10, closed (DECISIONS 76): `_share` reads M[hero class, villain class] for an exact
+    combo. Every combo of a class meets the live combos of any whole class in the same suit patterns,
+    so its exact equity against them is the class average M[i, j]; dealt cards already zero a deal."""
+    for name in ("A5s", "72o", "KK"):
+        hero_combos = CLASS_COMBOS[class_index(name)]
+        for villain_combos in CLASS_COMBOS:
+            patterns = {
+                tuple(
+                    sorted(
+                        Counter(
+                            canonical_pair(h, v) for v in villain_combos if not set(h) & set(v)
+                        ).items()
+                    )
+                )
+                for h in hero_combos
+            }
+            assert len(patterns) == 1, (name, villain_combos[0])
 
 
 def test_tiers_and_seeds() -> None:
