@@ -13,12 +13,16 @@ def event_lines(event: Event) -> tuple[str, list[str], str]:
     """(the headline, the detail lines, the state line) for one event."""
     d, s = event.decision, event.suggestion
     state = ""
+    multiway = d is not None and len(d.stacks_bb) > 2
     if d is not None:
-        villain = "BB" if d.seat == "sb" else "SB"
         state = (
-            f"{d.street}  pot {d.pot_bb:g}  to call {d.to_call_bb:g}  "
-            f"you {d.stacks_bb[d.seat]:g}  {villain} {d.stacks_bb[villain.lower()]:g} (bb)"
+            f"{d.street}  pot {d.pot_bb:g}  to call {d.to_call_bb:g}  you {d.stacks_bb[d.seat]:g}"
         )
+        if multiway:
+            state += f" (bb), {len(d.stacks_bb)}-handed"
+        else:
+            villain = "BB" if d.seat == "sb" else "SB"
+            state += f"  {villain} {d.stacks_bb[villain.lower()]:g} (bb)"
     if s is None:
         return event.text or event.kind, [], state
     if s.action is None:
@@ -30,7 +34,7 @@ def event_lines(event: Event) -> tuple[str, list[str], str]:
     if s.mix:
         lines.append("mix " + ", ".join(f"{k} {v:.0%}" for k, v in s.mix.items() if v >= 0.005))
     lines += [f"! {note}" for note in s.notes]
-    if d is not None and d.street != "preflop" and d.pot_type[1]:
+    if d is not None and not multiway and d.street != "preflop" and d.pot_type[1]:
         lines.append(f"! {d.pot_type[1]}")  # a limped or 4-bet pot is read with default ranges
     if s.equity is not None:
         need = f" (need {s.threshold:.1%})" if s.threshold is not None else ""

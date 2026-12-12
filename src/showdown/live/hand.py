@@ -28,6 +28,13 @@ from showdown.live.spot import DECISIONS, Legal, Spot
 STREETS = ("preflop", "flop", "turn", "river")
 SEATS = ("bb", "sb")
 """pokerkit's heads-up seat order: player 0 is the BB, player 1 the SB."""
+MULTI_SEATS = {
+    3: ("sb", "bb", "btn"),
+    4: ("sb", "bb", "co", "btn"),
+    5: ("sb", "bb", "hj", "co", "btn"),
+    6: ("sb", "bb", "utg", "hj", "co", "btn"),
+}
+"""pokerkit's order with 3 to 6 players: the blinds first, the button last (DECISIONS 77)."""
 LINE_DECISIONS = {node: name for name, (_, node) in DECISIONS.items()}
 """The preflop line so far -> the model's decision: "" sb_first, "r" bb_vs_raise, ..."""
 LINE_POT_TYPES = {"rc": "srp", "rrc": "3bp"}
@@ -195,16 +202,16 @@ def replay_history(hh: HandHistory, source: str) -> HandReplay:
     return out
 
 
-def _decision(state, out, street, board, history, line, big_blind) -> Decision:
+def _decision(state, out, street, board, history, line, big_blind, seats=SEATS) -> Decision:
     actor = state.actor_index
-    seat = SEATS[actor]
+    seat = seats[actor]
     to_call = state.checking_or_calling_amount if state.can_check_or_call() else 0
     lo = hi = None
     if state.can_complete_bet_or_raise_to():
         lo = state.min_completion_betting_or_raising_to_amount / big_blind
         hi = state.max_completion_betting_or_raising_to_amount / big_blind
-    other = 1 - actor
-    cap = (state.bets[other] + state.stacks[other]) / big_blind
+    others = [i for i in range(len(seats)) if i != actor and state.statuses[i]]
+    cap = max(state.bets[i] + state.stacks[i] for i in others) / big_blind
     return Decision(
         seat=seat,
         hole=out.holes[seat],
@@ -213,8 +220,8 @@ def _decision(state, out, street, board, history, line, big_blind) -> Decision:
         history=tuple(history),
         pot_bb=state.total_pot_amount / big_blind,
         to_call_bb=to_call / big_blind,
-        stacks_bb={SEATS[i]: state.stacks[i] / big_blind for i in range(2)},
-        bets_bb={SEATS[i]: state.bets[i] / big_blind for i in range(2)},
+        stacks_bb={seats[i]: state.stacks[i] / big_blind for i in range(len(seats))},
+        bets_bb={seats[i]: state.bets[i] / big_blind for i in range(len(seats))},
         effective_bb=min(out.starting_bb.values()),
         legal=Legal(to_call / big_blind, lo, hi, cap),
         preflop_line=line,

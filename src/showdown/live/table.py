@@ -70,56 +70,69 @@ def frame_from_state(
     big_blind: float,
     small_blind: float,
     known: dict[int, str] | None = None,
+    offset: int = 0,
 ) -> TableState | None:
-    """A frame from a heads-up pokerkit state, as Ian at player `hero` would see it.
+    """A frame from a pokerkit state, as Ian at player `hero` would see it.
 
-    Seat i is pokerkit player i (0 the BB, 1 the SB, so the SB holds the button). Cards
-    stay on the table once seen: `known` holds them, and this adds any newly visible.
+    Player i sits at seat (i + offset) mod n. Heads-up, player 0 is the BB and player 1 the
+    SB, who holds the button; with 3 or more, player 0 is the SB and the last player holds it.
+    Cards stay on the table once seen: `known` holds them, and this adds any newly visible.
     None until Ian's cards are seen.
     """
+    n = len(state.stacks)
     known = {} if known is None else known
     holes = state.hole_cards
-    for i in range(2):
+    for i in range(n):
         shown = i == hero or (len(holes[i]) == 2 and all(state.hole_card_statuses[i]))
         if shown and len(holes[i]) == 2 and None not in (card_id(c) for c in holes[i]):
             known[i] = cards_str(card_id(c) for c in holes[i])
     if hero not in known:
         return None
-    seats = []
-    for i in range(2):
-        cards = known.get(i)
-        seats.append(
-            Seat(
-                names[i],
-                float(state.stacks[i]),
-                float(state.bets[i]),
-                bool(state.statuses[i]),
-                cards,
-            )
+    seats: list[Seat | None] = [None] * n
+    for i in range(n):
+        seats[(i + offset) % n] = Seat(
+            names[i],
+            float(state.stacks[i]),
+            float(state.bets[i]),
+            bool(state.statuses[i]),
+            known.get(i),
         )
     board = cards_str(card_id(slot[0]) for slot in state.board_cards)
     actor = state.actor_index if state.status else None
-    return TableState(tuple(seats), hero, 1, actor, big_blind, small_blind, board, not state.status)
+    return TableState(
+        tuple(seats),
+        (hero + offset) % n,
+        (1 if n == 2 else n - 1 + offset) % n,
+        None if actor is None else (actor + offset) % n,
+        big_blind,
+        small_blind,
+        board,
+        not state.status,
+    )
 
 
 def frames_from_history(
-    hh: HandHistory, hero_seat: str, *, every_change: bool = True
+    hh: HandHistory, hero_seat: str | int, *, every_change: bool = True, offset: int = 0
 ) -> Iterator[TableState]:
-    """Frames of a recorded heads-up hand: one after every change, or only at Ian's turns
-    and the end."""
-    hero = {"bb": 0, "sb": 1}[hero_seat]
-    names = list(hh.players) if hh.players else ["p1", "p2"]
-    blinds = [float(b) for b in hh.blinds_or_straddles]
+    """Frames of a recorded hand: one after every change, or only at Ian's turns and the end.
+
+    Heads-up, `hero_seat` is "sb" or "bb"; with 3 or more players it is Ian's pokerkit player.
+    """
+    hero = {"bb": 0, "sb": 1}[hero_seat] if isinstance(hero_seat, str) else hero_seat
+    names = (
+        list(hh.players) if hh.players else [f"p{i + 1}" for i in range(len(hh.starting_stacks))]
+    )
+    blinds = [float(b) for b in hh.blinds_or_straddles if b]
     big, small = max(blinds), min(blinds)
     last, known = None, {}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         for state in hh:
-            frame = frame_from_state(state, hero, names, big, small, known)
+            frame = frame_from_state(state, hero, names, big, small, known, offset)
             if frame is None:
                 continue
             if frame == last:
                 continue
-            if every_change or frame.ended or frame.to_act == hero:
+            if every_change or frame.ended or frame.to_act == frame.hero:
                 yield frame
             last = frame

@@ -5,11 +5,13 @@ command. The 200 simulated hands (bars 1 to 3) and the latency (bar 5) are in
 test_gate_t_slow.py.
 """
 
+import random
 import warnings
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from live_sim import full_history, play_multi
 from pokerkit import HandHistory
 
 from showdown.cli import main
@@ -50,37 +52,24 @@ def test_saved_hands_track_like_the_replay(path, hero, every_change, advisor, tm
     assert report.parsed == 1, report.failures
 
 
-def three_handed() -> list[TableState]:
-    """20 frames from 3-handed hands, Ian at seat 2."""
-    out = []
-    for k in range(5):
-        cards = ["AhKd", "QsQc", "7h6h", "JdTd", "9c9s"][k]
-
-        def seat(i, bet, in_hand=True, cards=cards):
-            return Seat(f"p{i}", 1000 - bet, bet, in_hand, cards if i == 2 else None)
-
-        common = {"hero": 2, "button": 0, "big_blind": 10, "small_blind": 5}
-        out += [
-            TableState((seat(0, 0), seat(1, 5), seat(2, 10)), to_act=0, **common),
-            TableState((seat(0, 30), seat(1, 5), seat(2, 10)), to_act=2, **common),
-            TableState(
-                (seat(0, 30), seat(1, 5, False), seat(2, 30)), to_act=None, board="Kc7s2d", **common
-            ),
-            TableState(
-                (seat(0, 30), seat(1, 5, False), seat(2, 30)), to_act=None, ended=True, **common
-            ),
-        ]
-    return out
-
-
-def test_bar4_three_handed_gives_no_suggestion(advisor, tmp_path) -> None:
-    tracker = Tracker(advisor, tmp_path)
-    frames3 = three_handed()
-    assert len(frames3) == 20
-    events = [e for f in frames3 for e in tracker.feed(f)]
-    assert [e.kind for e in events] == ["no suggestion"] * 5
-    assert all(e.text == "no suggestion: 3 players dealt in" for e in events)
-    assert not list(tmp_path.iterdir())
+def test_bar4_three_handed_is_tracked_and_seven_handed_is_not(advisor, tmp_path) -> None:
+    """DECISIONS 77 replaces bar 4: 3-handed hands are tracked and written; 7 are not."""
+    rng = random.Random(20261212)
+    tracker = Tracker(advisor, tmp_path / "three")
+    for _ in range(5):
+        state, _, _ = play_multi(rng, 3)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            hh = HandHistory.loads(full_history(state, ["p1", "p2", "p3"]).dumps())
+            frames3 = list(frames_from_history(hh, 2))
+        events = [e for f in frames3 for e in tracker.feed(f)]
+        assert [e.kind for e in events].count("written") == 1
+    assert len(list((tmp_path / "three").iterdir())) == 5
+    seats = tuple(Seat(f"p{i}", 1000, 0, True, "AhKd" if i == 2 else None) for i in range(7))
+    seven = TableState(seats, hero=2, button=0, to_act=2, big_blind=10, small_blind=5)
+    (event,) = Tracker(advisor, tmp_path / "seven").feed(seven)
+    assert event.text == "no suggestion: 7 players dealt in"
+    assert not (tmp_path / "seven").exists()
 
 
 def test_unexplained_frames_and_mid_hand_joins(advisor) -> None:

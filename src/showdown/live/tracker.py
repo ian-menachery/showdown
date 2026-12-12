@@ -1,9 +1,10 @@
-"""The live tracker: table frames in, advice and hand histories out (DECISIONS 42).
+"""The live tracker: table frames in, advice and hand histories out (DECISIONS 42, 77).
 
-For a heads-up hand it keeps a pokerkit state. Between frames it finds the shortest
+For a hand of 2 to 6 players it keeps a pokerkit state. Between frames it finds the shortest
 sequence of legal actions that turns that state into one matching the new frame, and
 applies it, recording every decision as DECISIONS 41's replay does. At each of Ian's turns
-it asks the advisor; at the end frame it writes the hand as PHH.
+it asks the advisor (heads-up) or `multiway.tracked` (3 to 6 players); at the end frame it
+writes the hand as PHH.
 """
 
 from __future__ import annotations
@@ -21,8 +22,10 @@ from pokerkit import Automation, HandHistory, NoLimitTexasHoldem
 
 from showdown.equity.cards import cards_str, make_combo, parse_cards
 from showdown.hh.replay import card_id
+from showdown.live import multiway
 from showdown.live.advisor import Advisor, Suggestion
 from showdown.live.hand import (
+    MULTI_SEATS,
     SEATS,
     Decision,
     HandReplay,
@@ -45,6 +48,8 @@ AUTOMATIONS = (
 """Bet collection and showing are left out: the frame says when bets are swept into the pot
 (the table can show a closed street's bets for a moment) and which cards were shown."""
 MAX_ACTIONS = 6
+"""Heads-up; with 3 or more players, 6 per other player dealt in (DECISIONS 77)."""
+MAX_PLAYERS = 6
 HANDS_DIR = Path("data/live/hands")
 
 
@@ -69,23 +74,36 @@ class TrackError(ValueError):
 class _Hand:
     def __init__(self, frame: TableState) -> None:
         self.ignored = None
-        dealt = [s for s in frame.seats if s.in_hand]
-        if len(dealt) != 2:
+        # With 3 or more seats, each seat is a player dealt in: the frame lists only those, and
+        # one without cards at the first frame folded before it (DECISIONS 77 amendment).
+        dealt = [i for i, s in enumerate(frame.seats) if s.in_hand or len(frame.seats) > 2]
+        if not 2 <= len(dealt) <= MAX_PLAYERS:
             self.ignored = f"{len(dealt)} players dealt in"
             return
         if frame.board or frame.ended:
             self.ignored = "joined mid-hand"
             return
-        # Seat order -> pokerkit player: the button is the SB (player 1), the other the BB.
-        other = next(i for i, s in enumerate(frame.seats) if s.in_hand and i != frame.button)
-        self.player_of = {other: 0, frame.button: 1}
+        # Seat order -> pokerkit player. Heads-up the button is the SB (player 1) and the other
+        # the BB; with 3 or more the blinds come first, from the seat after the button.
+        if len(dealt) == 2:
+            order = [next(i for i in dealt if i != frame.button), frame.button]
+        elif frame.button not in dealt:
+            self.ignored = "dead button"
+            return
+        else:
+            k = dealt.index(frame.button)
+            order = dealt[k + 1 :] + dealt[: k + 1]
+        self.n = len(order)
+        self.seats = SEATS if self.n == 2 else MULTI_SEATS[self.n]
+        self.max_actions = MAX_ACTIONS if self.n == 2 else MAX_ACTIONS * (self.n - 1)
+        self.player_of = {seat: p for p, seat in enumerate(order)}
         self.seat_of = {p: i for i, p in self.player_of.items()}
         self.hero = self.player_of[frame.hero]
-        self.names = [frame.seats[self.seat_of[p]].name for p in (0, 1)]
+        self.names = [frame.seats[self.seat_of[p]].name for p in range(self.n)]
         self.big_blind, self.small_blind = _chips(frame.big_blind), _chips(frame.small_blind)
         start = [
             _chips(frame.seats[self.seat_of[p]].stack + frame.seats[self.seat_of[p]].bet)
-            for p in (0, 1)
+            for p in range(self.n)
         ]
         self.start = start
         try:
@@ -96,18 +114,24 @@ class _Hand:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             self.state = NoLimitTexasHoldem.create_state(
-                AUTOMATIONS, True, 0, (self.small_blind, self.big_blind), self.big_blind, start, 2
+                AUTOMATIONS,
+                True,
+                0,
+                (self.small_blind, self.big_blind),
+                self.big_blind,
+                start,
+                self.n,
             )
             hero_cards = frame.seats[frame.hero].cards
-            for p in (0, 1):
+            for p in range(self.n):
                 self.state.deal_hole(hero_cards if p == self.hero else "????")
         self.replay = HandReplay(
             "live",
             self.big_blind,
-            {SEATS[p]: start[p] / self.big_blind for p in (0, 1)},
-            {SEATS[p]: None for p in (0, 1)},
+            {self.seats[p]: start[p] / self.big_blind for p in range(self.n)},
+            {self.seats[p]: None for p in range(self.n)},
         )
-        self.replay.holes[SEATS[self.hero]] = make_combo(*parse_cards(hero_cards))
+        self.replay.holes[self.seats[self.hero]] = make_combo(*parse_cards(hero_cards))
         self.line, self.history, self.unseen = "", [], 0
         self.hero_cards = hero_cards
         self.card_at: dict[str, float] = {}
@@ -116,7 +140,7 @@ class _Hand:
     # --- matching a frame ---------------------------------------------------------------
 
     def target(self, frame: TableState) -> dict:
-        seats = [frame.seats[self.seat_of[p]] for p in (0, 1)]
+        seats = [frame.seats[self.seat_of[p]] for p in range(self.n)]
         return {
             "board": frame.board,
             "stacks": [_chips(s.stack) for s in seats],
@@ -125,6 +149,7 @@ class _Hand:
             "ended": frame.ended,
             "shown": [s.cards for s in seats],
             "hero": self.hero,
+            "in_hand": [s.in_hand for s in seats] if self.n > 2 else None,
         }
 
     def explain(self, frame: TableState) -> list[tuple]:
@@ -133,32 +158,29 @@ class _Hand:
         queue = deque([(copy.deepcopy(self.state), [])])
         while queue:
             state, seq = queue.popleft()
-            if not _advance(state, t):
+            try:
+                if not _advance(state, t):
+                    continue
+            except (AssertionError, ValueError):  # pokerkit refuses this branch (DECISIONS 77)
                 continue
             if _matches(state, t):
                 return seq
-            if len(seq) >= MAX_ACTIONS or state.actor_index is None:
+            if len(seq) >= self.max_actions or state.actor_index is None:
                 continue
             for act in _candidates(state, t):
                 nxt = copy.deepcopy(state)
                 _do(nxt, act)
                 if not _impossible(nxt, t):
                     queue.append((nxt, [*seq, act]))
-        raise TrackError(f"no legal sequence of up to {MAX_ACTIONS} actions explains the frame")
+        raise TrackError(
+            f"no legal sequence of up to {self.max_actions} actions explains the frame"
+        )
 
     def apply(self, actions: list[tuple], frame: TableState) -> None:
         t = self.target(frame)
         for act in actions:
             _advance(self.state, t)
-            pending = _decision(
-                self.state,
-                self.replay,
-                _street(self.state),
-                _board(self.state),
-                self.history,
-                self.line,
-                self.big_blind,
-            )
+            pending = self.decision()
             before = len(self.state.operations)
             _do(self.state, act)
             op = self.state.operations[before]
@@ -194,6 +216,7 @@ class _Hand:
             self.history,
             self.line,
             self.big_blind,
+            self.seats,
         )
 
     def history_text(self) -> str:
@@ -280,6 +303,7 @@ def _impossible(state, t: dict) -> bool:
 
 def _candidates(state, t: dict) -> list[tuple]:
     p = state.actor_index
+    n = len(state.stacks)
     out = [("cc",)]
     if state.can_complete_bet_or_raise_to():
         lo = state.min_completion_betting_or_raising_to_amount
@@ -290,10 +314,15 @@ def _candidates(state, t: dict) -> list[tuple]:
             amounts.append(t["bets"][p])
         if later and not t["ended"]:
             amounts.append(state.bets[p] + state.stacks[p] - t["stacks"][p] - t["bets"][p])
-        unseen = t["ended"] and not t["shown"][1 - p]  # bet, then a fold: size never seen
+        # Bet, then folds: the size was never seen. Ian's cards are always on his screen, so with
+        # 3 or more players his do not count as shown (DECISIONS 77).
+        others = [i for i in range(n) if i != p and (n == 2 or i != t["hero"])]
+        unseen = t["ended"] and not any(t["shown"][i] for i in others)
         if t["ended"]:  # a called last bet: the loser's final stack gives its size
-            cover = state.bets[1 - p] + state.stacks[1 - p]
-            for i in (0, 1):
+            cover = max(
+                state.bets[i] + state.stacks[i] for i in range(n) if i != p and state.statuses[i]
+            )
+            for i in range(n):
                 a = state.bets[i] + state.stacks[i] - t["stacks"][i]
                 amounts.append(a)
                 # Called all-in for less than a legal raise: the excess came back, unseen.
@@ -303,7 +332,8 @@ def _candidates(state, t: dict) -> list[tuple]:
                 out.append(("cbr", a))
         if unseen:
             out.append(("unseen", lo))
-    if state.checking_or_calling_amount > 0:
+    # With 3 or more players, one the frame shows holding cards has not folded (DECISIONS 77).
+    if state.checking_or_calling_amount > 0 and not (t["in_hand"] and t["in_hand"][p]):
         out.append(("f",))
     return out
 
@@ -376,10 +406,13 @@ class Tracker:
         street = {4: "turn", 5: "river"}.get(len(_board(hand.state)))
         if street and len(_board(hand.state)) > cards:
             hand.card_at[street] = start
-            if hand.state.actor_index is not None:
+            if hand.state.actor_index is not None and hand.n == 2:
                 self.advisor.prefetch(hand.hero_spot())  # solve while the table plays on
         if frame.to_act == frame.hero and hand.state.actor_index == hand.hero:
             decision = hand.decision()
+            if hand.n > 2:
+                events.append(self._multiway(hand, decision, start))
+                return events
             try:
                 spot = decision.spot()
                 if self.advisor.solving(spot):
@@ -405,6 +438,21 @@ class Tracker:
                     )
                 )
         return events
+
+    def _multiway(self, hand: _Hand, decision: Decision, start: float) -> Event:
+        """Six-max engine preflop, the approximate equity rule postflop (DECISIONS 77)."""
+        try:
+            suggestion = multiway.tracked(
+                decision,
+                players=hand.n,
+                opponents=sum(hand.state.statuses) - 1,
+                starting_bb=hand.replay.starting_bb,
+                blinds_ok=2 * hand.small_blind == hand.big_blind,
+                matrix=self.advisor.strategy.matrix,
+            )
+        except SpotError as error:
+            return Event("no suggestion", f"no suggestion: {error}", decision)
+        return Event("advice", "", decision, suggestion, (time.perf_counter() - start) * 1000)
 
     def _write(self, hand: _Hand) -> Event:
         if self.hands_dir is None:

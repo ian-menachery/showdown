@@ -5155,3 +5155,18 @@ to him in the BB) gives only its end frame, so nothing can be tracked or written
 reported, as Gate T counts them, and bar 2 applies to the rest. In bar 3, "the rules above accept" is checked
 against `sixmax_review.classify` (Gate W's own code) on the six-handed hands, using bar 1's every-change
 frames, where the tracker's history is the hand's own; hero-turn frames can hide a size, as bar 2 allows.
+
+Second amendment, same day, after the first fast run on 12 hands and before the 200-hand run: the frame
+contract gains one rule, and no bar changes. A frame with 3 or more seats lists only the players dealt into
+the hand, so a reader leaves out anyone sitting out. Each of those seats is dealt in, and one without cards at
+the hand's first frame folded before it. Counting only the seats holding cards undercounted hero-turn frames:
+by Ian's first turn, players before him may have folded, and a folded small blind shifted every seat name.
+Frames with 2 seats keep DECISIONS 42's rule.
+
+Third amendment, same day: the first 200-hand run failed bar 2. A sweep of the 200 hands found two tracker bugs,
+each reproduced on a named hand (`test_named_hands_track_from_hero_turn_frames`) and fixed. No bar changed.
+- **Hand 192 and about ten others:** on some search branches pokerkit's own assertion fails while it deals an
+  all-in run-out, and the error ended the feed. A branch pokerkit refuses is now an impossible branch.
+- **Hand 170:** a raise that only folds follow is never seen, so it is written at the smallest legal size and
+  counted as unseen. With 3 or more players, the check for "no cards shown" counted Ian's own cards, which are
+  always on his screen; it now leaves them out. Heads-up keeps DECISIONS 42's check.
