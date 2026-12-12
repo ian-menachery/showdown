@@ -41,9 +41,14 @@ and the BTN opens a little less than the CO. The limit is documented in `docs/pl
 tools (page choice, sheet, warm-up) are not built. The last try, a squeeze fix (DECISIONS 73), failed on paper
 (72o flats opens once squeezers fold to a jam). Ian chose to stop: the limit is the result.
 
-Not started: Goal 1 step 6 to 7 (site write-up); Goal 3 step 1 (Ian's try-out); Goal 2
-step 3 tracker multiway and step 4 (reasoning panel). Review findings 9 and 10 are closed (2026-12-09,
-DECISIONS 76): their repros showed no answer change, so they needed no gate.
+Also done (2026-12-09 to 12-12): Goal 2 step 4, the reasoning panel and hand log (DECISIONS 74); Goal 2
+step 3's last part, the tracker for 3 to 6 handed hands (DECISIONS 77, Gate T2 PASS); and the first real
+postflop drills. The SRP100 library has 3 of 1,755 flops (14 to 20 minutes each on AC), so Gate L's 100
+flops need many more nights. Review findings 9 and 10 are closed (2026-12-09, DECISIONS 76): their repros
+showed no answer change, so they needed no gate.
+
+Not started: Goal 1 step 6 to 7 (screenshots, demo, site write-up; the site is parked); Goal 3 step 1
+(Ian's try-out).
 
 ## Goal 1: impressive and reliable (about 14 h)
 

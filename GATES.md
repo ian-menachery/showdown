@@ -2003,3 +2003,35 @@ each player behind 3-bets 8.5% and calls 5.5%; the SB and BB 3-bet 9.7% and neve
 ```
 .venv\Scripts\python -m pytest tests/test_sixmax_baseline.py tests/test_clubwpt_table.py tests/test_clubwpt_table_slow.py tests/test_clubwpt_price_slow.py tests/test_clubwpt_format_slow.py -m "slow or not slow" -rsx
 ```
+
+## Gate T2: the tracker follows 3 to 6 handed hands: PASS (2026-12-12)
+
+Evidence:
+- `tests/test_gate_t2_slow.py` (`-m slow`): bars 1, 2, 3 and 5 on the 200 seeded hands;
+- `tests/test_gate_t.py` (fast suite): bar 4, with Gate T's other tests unchanged;
+- `tests/test_gate_t2.py` (fast suite): the first 12 hands, the two named-hand repros and the overlay.
+
+**History:** registered in DECISIONS 77 at 1103c21, before any code; the first amendment (69a86ea) came
+before any Gate T2 test ran. The first 12-hand run found that hero-turn frames undercount the players dealt in
+(second amendment, the frame contract). The first 200-hand run failed bar 2 on two tracker bugs, each
+reproduced on a named hand and fixed (third amendment). No bar changed.
+
+**Results** (8acdf1a):
+1. **Every-change frames:** in all 200 hands the betting actions and board equal the hand's own, and every
+   PHH replays to the final stacks. PASS.
+2. **Hero-turn frames:** pot, amount to call, stacks and bets equal the hand's own at every one of Ian's turns
+   in all 200 hands, and every PHH reconciles; 28 bets at an unseen size. No hand had Ian never acting. PASS.
+3. **Routing:** one routed event per turn. Preflop: 97 six-max answers and 173 "no suggestion". Flop: 27
+   approximate answers and 14 "no suggestion"; turn 1 and 5. The 50 six-handed first decisions agree with
+   `sixmax_review.classify`: 18 six-max answers, 24 "raised before you", 4 "open called before you", 4
+   "open size". PASS.
+4. **Heads-up unchanged:** Gate T's tests pass with only bar 4's test changed. PASS.
+5. **Latency** (AC power, idle, a separate process): first preflop turns, 95th percentile 147 ms (max 158);
+   flop turns with 2 opponents, 91 ms (max 97). PASS.
+
+**Known gap:** postflop with one opponent left after a 3+ handed deal gets "no suggestion" (DECISIONS 77).
+
+**Rerun** (a few minutes; bar 5 needs AC power and an idle machine):
+```
+.venv\Scripts\python -m pytest tests/test_gate_t2_slow.py tests/test_gate_t2.py tests/test_gate_t.py -m "slow or not slow" -s
+```
