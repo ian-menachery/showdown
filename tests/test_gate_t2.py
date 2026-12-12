@@ -20,7 +20,9 @@ def test_bars_1_to_3_first_hands(tmp_path) -> None:
 def test_named_hands_track_from_hero_turn_frames(hand, tmp_path) -> None:
     """170: a raise then folds, its size never seen; 192: an all-in run-out that a search
     branch could not deal (pokerkit's assertion)."""
-    k, _, hero, offset, state, text, _ = next(h for h in multi_hands(SEED, hand + 1) if h[0] == hand)
+    _, _, hero, offset, state, text, _ = next(
+        h for h in multi_hands(SEED, hand + 1) if h[0] == hand
+    )
     tracker = Tracker(Advisor.load(samples=200), tmp_path)
     events = [e for f in frames(text, hero, False, offset) for e in tracker.feed(f)]
     assert [e.kind for e in events].count("written") == 1, [e.text for e in events]
