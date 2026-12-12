@@ -14,12 +14,21 @@ six-max preflop trainer and leak finder that runs in a local browser page.
 
 ![A drill, its graded answer, and the /live page, in six frames](docs/img/demo.gif)
 
+A [30-second recording](docs/img/demo.mp4) shows two drills, a postflop drill, `/live` and the Review tab.
+
 ![The trainer after a drill: seats and player types, the graded answer, EVs for every action, and the session summary](docs/img/trainer.png)
 
-`showdown play` also serves `/live`: type a heads-up spot, get the advisor's action and reasoning.
-It is suggest-only and for friendly practice games.
+Postflop drills come from solved flops and are graded by how often the solver makes your play.
 
-![The /live page suggesting a jam with AKo at 10 bb](docs/img/live.png)
+![A postflop drill from a solved flop, graded by the solver's frequencies](docs/img/postflop.png)
+
+`showdown play` also serves `/live`: type a heads-up spot, get the advisor's action and reasoning.
+It is suggest-only and for friendly practice games. Each suggestion is logged, and the Review tab
+lists them next to the leak finder.
+
+![The /live page suggesting a jam with AKo at 10 bb, with its reasoning](docs/img/live.png)
+
+![The Review tab: the leak finder's report on a test export, and the live log](docs/img/review.png)
 
 The six-max engine is an EV calculator against assumed opponents, not a solver. What it can
 and cannot be trusted for is in [`docs/sixmax-preflop.md`](docs/sixmax-preflop.md).

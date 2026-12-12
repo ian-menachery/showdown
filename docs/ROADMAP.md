@@ -47,7 +47,10 @@ postflop drills. The SRP100 library has 3 of 1,755 flops (14 to 20 minutes each 
 flops need many more nights. Review findings 9 and 10 are closed (2026-12-09, DECISIONS 76): their repros
 showed no answer change, so they needed no gate.
 
-Not started: Goal 1 step 6 to 7 (screenshots, demo, site write-up; the site is parked); Goal 3 step 1
+Also done (2026-12-12): Goal 1 step 6, fresh stills of `/live`, a postflop drill and the Review tab, and a
+30-second recording (`docs/img/demo.mp4`), linked from the README.
+
+Not started: Goal 1 step 7 (the site write-up: the site is parked and it needs Ian's OK); Goal 3 step 1
 (Ian's try-out).
 
 ## Goal 1: impressive and reliable (about 14 h)
