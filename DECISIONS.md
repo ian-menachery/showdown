@@ -5096,3 +5096,56 @@ changes. Repro first: neither failed, so neither has a fix or a gate, and no eng
   (DECISIONS 36's argument, now tested for A5s, 72o and KK against all 169 classes). A deal whose cards collide
   with the combo already gets weight 0. The class average drifts only for a partial-class `limp_range`, which
   no profile file uses.
+
+### 77. The tracker follows 3 to 6 handed hands; Gate T2 pre-registered (2026-12-12)
+
+**Ian's request (2026-12-12, relayed by the master session):** Goal 2 step 3's last part, tracker multiway. This
+lifts DECISIONS 67's "the tracker's heads-up-only gate stays until the page has been used" and replaces Gate T
+bar 4 (DECISIONS 42). **Decided without Ian**, reversible: the routing below. It adds no model and changes no
+engine, range or threshold. Registered before any code (DECISIONS 11). Friendly practice games only (Goal 2);
+never ClubWPT (DECISIONS 13, 69).
+
+What changes (`live/tracker.py`, `live/hand.py`, `live/table.py`, `live/multiway.py`):
+- A hand with 3 to 6 players dealt in is tracked as a heads-up one is: a pokerkit state, the shortest legal
+  sequence of actions between frames, a PHH at the end frame. With 7 or more it is still "no suggestion: N
+  players dealt in". A button seat that is not dealt in gives "no suggestion: dead button".
+- Seats are counted from the button. Six players are UTG, HJ, CO, BTN, SB and BB; fewer drop the earliest
+  seats (five start at HJ, four at CO, three are BTN, SB and BB). With no ante, which the tracker never posts,
+  an n-handed unopened pot is the six-max one after the missing seats folded.
+- In a 3+ handed hand, a player the frame shows still holding cards cannot have folded; the search uses this,
+  and its depth limit is 6 actions per other player dealt in. Heads-up hands keep today's code path.
+- At Ian's turn in a 3+ handed hand:
+  - **Preflop, his first decision:** the six-max engine (`showdown sixmax`) with standard types, 10,000 samples
+    and seed 0, as the `/live` six-max section asks it, when the spot fits Gate W's rules (DECISIONS 58, 63):
+    blinds 1:2, an effective stack of 60 to 150 bb, and either an unopened pot, 1 to `MAX_LIMPERS` non-blind
+    limpers, or one open of 2 to 3.5 bb (bucketed to 2.5 or 3) with no caller. Otherwise the suggestion is
+    "no suggestion" with the rule's cause.
+  - **Preflop, a later decision** (facing a 3-bet and the like): "no suggestion: only the first preflop
+    decision is in the six-max engine".
+  - **Postflop with 2 or more opponents left:** DECISIONS 67's equity rule, each opponent on the top 50% (the
+    `/live` default), labelled approximate with the player count.
+  - **Postflop with one opponent left:** "no suggestion". DECISIONS 67 covers 2 or more opponents, and the
+    heads-up advisor's ranges are the blinds'. This is a known gap, not a choice about play.
+- No live solve or prefetch for a 3+ handed hand.
+
+**Gate T2.** Test hands: 200 hands, 50 each of 3, 4, 5 and 6 players, from a seeded random player (seed
+20261212). Each action is uniform over the legal ones of: fold (only when facing a bet), check or call, the
+minimum raise, a raise halfway between the minimum and all in, and all in. Stacks are uniform on 60 to 150 bb in
+whole chips, the blinds are 5 and 10 chips, Ian sits at a random seat, and the button seat is rotated. Frames
+are made as `frame_from_state` makes them, extended to n seats.
+1. **Every-change frames.** Given a frame after every action and every card dealt, in all 200 hands the
+   tracker's betting actions and board cards equal the hand's own (show and muck lines excluded), and its PHH
+   replays through pokerkit to the hand's final stacks.
+2. **Hero-turn frames.** Given only a frame at each of Ian's turns and the end frame, in all 200 hands: at
+   every one of Ian's turns the tracker's pot, amount to call, stacks and bets equal the hand's own to 1e-9 bb,
+   and its PHH replays to the hand's final stacks. Its betting history may differ where no frame showed a size.
+3. **Routing.** Every Ian turn in bar 2 gives exactly one event: "advice" whose source names the six-max
+   engine (preflop) or says "approximate" and the player count (postflop), or "no suggestion" with a reason.
+   Every first preflop decision that the rules above accept gets six-max advice. Counts by kind are reported.
+4. **Heads-up unchanged.** Gate T's tests pass with only bar 4's test changed: three-handed frames are now
+   tracked and their PHH written, and a seven-handed hand gives "no suggestion: 7 players dealt in" and no PHH.
+5. **Latency.** From a frame arriving to its suggestion, the 95th percentile is at most 300 ms on 20 first
+   preflop turns that get six-max advice and on 20 flop turns with 2 opponents, by DECISIONS 32's method (a
+   separate process, no coverage), on AC power with the machine otherwise idle. Measured before registering:
+   one six-max answer at 10,000 samples took 250 to 430 ms while a flop solve loaded the machine, so this bar
+   may fail.
