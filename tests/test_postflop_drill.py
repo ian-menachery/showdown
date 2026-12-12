@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import gzip
 import json
+from dataclasses import replace
 
 import pytest
 
 from showdown.bot.sessions import PlayError, PostflopSession
 from showdown.postflop import library
-from showdown.postflop.drill import LibraryEmpty, PostflopTrainer, grade
+from showdown.postflop.drill import LibraryEmpty, PostflopDrill, PostflopTrainer, grade
 
 OOP = {
     "reached": True,
@@ -63,8 +64,6 @@ def test_flops_are_dealt_by_weight(lib) -> None:
 
 def test_grades_by_the_solver_frequency(lib) -> None:
     d = PostflopTrainer("SRP100", seed=3).next()
-    from dataclasses import replace
-
     d = replace(d, actions=("Check", "Bet 33%"), freqs=(70, 30))
     assert grade(d, "Check") == ("Best", 70)
     assert grade(d, "Bet 33%") == ("Correct", 30)
@@ -118,6 +117,24 @@ def test_a_missed_drill_comes_back(lib, tmp_path) -> None:
             assert v["cards"] == missed["cards"]
             return
     pytest.fail("the missed drill never came back")
+
+
+def test_solver_sizes_read_in_bb(lib, tmp_path) -> None:
+    """The real library names sizes in solver chips of 0.1 bb: Bet(17), Raise(67), AllIn(975)."""
+    s = PostflopSession(spot="SRP100", seed=4, log_dir=tmp_path / "logs")
+    s.new_hand()
+    raw = ("Fold", "Call", "Raise(67)", "AllIn(975)")
+    s._current = PostflopDrill("SRP100", "Qc8d3h", "Bet", "IP", "Kc8c", raw, (0, 55, 45, 0))
+    names = [a["action"] for a in s.view()["actions"]]
+    assert names == ["Fold", "Call", "Raise to 6.7 bb", "All-in 97.5 bb"]
+    r = s.act("Raise to 6.7 bb")["result"]
+    assert r["label"] == "Correct" and r["best"] == "Call"
+    assert [e["action"] for e in r["ev"]] == names
+    assert "Raise to 6.7 bb 45%" in r["why"][0]
+    assert json.loads(s.log_path.read_text().splitlines()[-1])["action"] == "Raise(67)"
+    s._current = replace(s._current, node="", actions=("Check", "Bet(17)"), freqs=(99, 1))
+    s._result = None
+    assert [a["action"] for a in s.view()["actions"]] == ["Check", "Bet 1.7 bb"]
 
 
 def _app(tmp_path):

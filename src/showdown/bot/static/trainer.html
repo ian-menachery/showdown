@@ -171,7 +171,7 @@
   <section id="result" class="hidden">
     <h2>Result</h2>
     <div><span class="label-chip" id="label"></span> <span id="lost"></span></div>
-    <table class="ev"><thead><tr><th>Action</th><th>EV (bb)</th><th>% of pot</th></tr></thead>
+    <table class="ev"><thead><tr><th>Action</th><th id="ev-h1">EV (bb)</th><th id="ev-h2">% of pot</th></tr></thead>
       <tbody id="ev"></tbody></table>
     <ul class="lines" id="why"></ul>
     <p id="standard"></p>
@@ -257,6 +257,9 @@ function renderResult(r, chosen) {
     : r.lost > 1e-9
     ? `you chose ${chosen}: ${r.lost.toFixed(2)} bb (${r.pct.toFixed(1)}% of the pot) behind ${r.best}`
     : `you chose ${chosen}, the best action`;
+  const freqs = r.freq !== undefined;  // postflop: the solver's frequencies, no EVs
+  $("ev-h1").textContent = freqs ? "Solver plays" : "EV (bb)";
+  $("ev-h2").textContent = freqs ? "" : "% of pot";
   const body = $("ev");
   body.replaceChildren();
   for (const e of r.ev) {
@@ -303,6 +306,7 @@ function render(v) {
   $("family-name").textContent = `Drill ${v.drill}: ${v.family_name}`;
   renderSeats(v.seats);
   $("trait").textContent = "Click a type badge to see its trait card.";
+  $("trait").classList.toggle("hidden", !v.seats.some((s) => s.type_name));
   $("headline").textContent = (v.repeat ? "Repeat of a spot you missed. " : "") +
     v.headline + (v.pot == null ? "" : ` Pot ${v.pot} bb.`);
   $("cards").replaceChildren(...v.cards.map(card));

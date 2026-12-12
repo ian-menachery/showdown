@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import time
 from collections import Counter
 from dataclasses import dataclass, field, replace
@@ -36,6 +37,7 @@ from showdown.games.leduc import CALL, DECK, FOLD, RAISE, LeducState, card_name
 from showdown.postflop.drill import NODE_TEXT, PostflopDrill, PostflopTrainer
 from showdown.postflop.drill import grade as postflop_grade
 from showdown.postflop.drill import spot_name as postflop_spot_name
+from showdown.postflop.spot import CHIPS_PER_BB
 
 RANDOM_DEPTHS = (2, 20)
 
@@ -689,6 +691,18 @@ def _spot_name(row: dict) -> str:
     return f"{club}{row['seat']}, " + (f"{k} limper{'s' * (k != 1)}" if k else "unopened")
 
 
+_SIZED = re.compile(r"(Bet|Raise|AllIn)\((\d+)\)")
+
+
+def _size_label(action: str) -> str:
+    """A library action as the page shows it: the solver sizes in chips of 0.1 bb."""
+    m = _SIZED.fullmatch(action)
+    if m is None:
+        return action
+    bb = f"{int(m[2]) / CHIPS_PER_BB:g} bb"
+    return {"Bet": f"Bet {bb}", "Raise": f"Raise to {bb}", "AllIn": f"All-in {bb}"}[m[1]]
+
+
 @dataclass
 class PostflopSession:
     """Postflop drills from the solved flop library, graded by the solver's frequency (DECISIONS
@@ -723,23 +737,28 @@ class PostflopSession:
         c = self._current
         if c is None or self._result is not None:
             raise PlayError("deal a drill first")
+        names = {_size_label(a): a for a in c.actions}
+        action = names.get(action, action)
         if action not in c.actions:
-            raise PlayError("actions: " + ", ".join(c.actions))
+            raise PlayError("actions: " + ", ".join(names))
         label, freq = postflop_grade(c, action)
         best = c.actions[c.freqs.index(max(c.freqs))]
-        mix = ", ".join(f"{a} {f}%" for a, f in zip(c.actions, c.freqs, strict=True))
+        mix = ", ".join(f"{_size_label(a)} {f}%" for a, f in zip(c.actions, c.freqs, strict=True))
         self._result = {
             "label": label,
             "lost": 0.0,
             "pct": 0.0,
-            "best": best,
+            "best": _size_label(best),
             "tier": "",
             "freq": freq,
             "ev": [
-                {"action": a, "ev": 0.0, "pct": 0.0, "freq": f}
+                {"action": _size_label(a), "ev": 0.0, "pct": 0.0, "freq": f}
                 for a, f in zip(c.actions, c.freqs, strict=True)
             ],
-            "why": [f"The solver plays {c.hand} as: {mix}.", f"You chose {action}: {freq}%."],
+            "why": [
+                f"The solver plays {c.hand} as: {mix}.",
+                f"You chose {_size_label(action)}: {freq}%.",
+            ],
             "standard": "",
             "band": [],
             "lesson": {
@@ -798,7 +817,7 @@ class PostflopSession:
             "cards": [card_str(a), card_str(b)],
             "hand": c.hand,
             "seats": [],
-            "actions": [{"action": x, "label": x} for x in c.actions],
+            "actions": [{"action": _size_label(x), "label": _size_label(x)} for x in c.actions],
             "your_turn": self._result is None,
             "summary": self.summary(),
             "headline": f"Flop {c.flop} ({c.spot}). {NODE_TEXT[c.node]}",
