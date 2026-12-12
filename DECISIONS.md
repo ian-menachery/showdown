@@ -5149,3 +5149,9 @@ are made as `frame_from_state` makes them, extended to n seats.
    separate process, no coverage), on AC power with the machine otherwise idle. Measured before registering:
    one six-max answer at 10,000 samples took 250 to 430 ms while a flop solve loaded the machine, so this bar
    may fail.
+
+Amendment, same day, before any Gate T2 test had run: in bar 2, a hand where Ian never acts (everyone folds
+to him in the BB) gives only its end frame, so nothing can be tracked or written. Such hands are counted and
+reported, as Gate T counts them, and bar 2 applies to the rest. In bar 3, "the rules above accept" is checked
+against `sixmax_review.classify` (Gate W's own code) on the six-handed hands, using bar 1's every-change
+frames, where the tracker's history is the hand's own; hero-turn frames can hide a size, as bar 2 allows.
