@@ -12,6 +12,7 @@ import random
 import re
 import time
 from collections import Counter
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -29,15 +30,17 @@ from showdown.equity.cards import (
     card_str,
     cards_str,
     class_of,
+    make_combo,
     parse_cards,
 )
 from showdown.exploit import typed_spot
 from showdown.games.base import CHANCE, TERMINAL
 from showdown.games.leduc import CALL, DECK, FOLD, RAISE, LeducState, card_name
+from showdown.postflop import library
 from showdown.postflop.drill import NODE_TEXT, PostflopDrill, PostflopTrainer
 from showdown.postflop.drill import grade as postflop_grade
 from showdown.postflop.drill import spot_name as postflop_spot_name
-from showdown.postflop.spot import CHIPS_PER_BB
+from showdown.postflop.spot import CHIPS_PER_BB, pot_line
 
 RANDOM_DEPTHS = (2, 20)
 
@@ -323,6 +326,43 @@ GATE_Z_NOTE = (
     "Facing an open, the engine still leans towards 3-betting (Gate Z and Gate Z2 FAIL, bar 3): "
     "trust folds, calls and value 3-bets; read a close 3-bet with a weak hand as a fold."
 )
+CHART_KINDS = ("fold", "call", "raise", "allin")
+_CHARTS = ThreadPoolExecutor(max_workers=1, thread_name_prefix="chart")
+"""Range charts build here while a drill is open: a six-max chart takes about 6 s."""
+
+
+def chart_kind(action: str) -> str:
+    """A chart colour: fold, call (check, call, limp, complete), raise (any bet or raise
+    short of all-in) or allin."""
+    a = action.lower()
+    if a == "fold":
+        return "fold"
+    if a in ("jam", "all-in") or a.startswith("allin"):
+        return "allin"
+    if " to " in a or a.startswith(("bet", "raise")):
+        return "raise"
+    return "call"
+
+
+def _chart(hero: str, mixes: dict[str, dict[str, float]], label=str) -> dict:
+    """The page's range chart: the 169 classes in grid order (`CLASS_NAMES`), each with its
+    actions' shares merged into `CHART_KINDS` for colour and spelled out for the tooltip."""
+
+    def cell(name: str) -> dict:
+        mix = {a: s for a, s in mixes.get(name, {}).items() if s > 0}
+        if not mix:
+            return {"hand": name, "mix": [], "text": "not in range"}
+        kinds = Counter()
+        for a, s in mix.items():
+            kinds[chart_kind(a)] += s
+        text = ", ".join(f"{label(a)} {100 * s:.0f}%" for a, s in mix.items())
+        return {
+            "hand": name,
+            "mix": [[k, kinds[k]] for k in CHART_KINDS if k in kinds],
+            "text": label(next(iter(mix))) if len(mix) == 1 else text,
+        }
+
+    return {"hero": hero, "cells": [cell(n) for n in CLASS_NAMES]}
 
 
 @dataclass
@@ -337,6 +377,8 @@ class _Drill:
     seconds: float = 0.0
     repeat: bool = False
     """A drill dealt again because it was missed."""
+    chart: Future | None = None
+    """The spot's range chart, building in the background (`_chart`)."""
 
 
 REPEAT_AFTER = 3
@@ -457,9 +499,30 @@ class SixmaxSession:
             )
             current = _Drill(family, combo, spot, villain=villain)
         current.seconds = time.perf_counter() - start
+        current.chart = _CHARTS.submit(self._chart, current)
         self._current, self._result = current, None
         self.drills += 1
         return self.view()
+
+    def _chart(self, c: _Drill) -> dict:
+        """Each class's best action in the drill's spot: the engine's for six-max, the typed
+        push/fold spot's for push/fold. Either way the drill's own class matches its grade."""
+        if c.family == "pushfold":
+            t, p = c.spot, self.pushfold
+            kind = self.types[c.villain]
+            best = [
+                typed_spot(p.solution, p.matrix, t.depth, t.hero, kind, i).best for i in range(169)
+            ]
+        else:
+            best = [a.best for a in self.trainer.chart(c.drill)]
+        mixes = {name: {b: 1.0} for name, b in zip(CLASS_NAMES, best, strict=True)}
+        return _chart(CLASS_NAMES[class_of(c.combo)], mixes)
+
+    def chart(self) -> Future:
+        """The answered drill's range chart; it may still be building."""
+        if self._current is None or self._result is None:
+            raise PlayError("answer the drill first")
+        return self._current.chart
 
     def _actions(self) -> list[str]:
         c = self._current
@@ -602,24 +665,32 @@ class SixmaxSession:
     def _seats(self) -> list[dict]:
         c = self._current
         roles: dict[str, tuple[str, str | None]] = {}
+        bets = dict(self.format.posts)  # chips in front of each seat before the hero acts
         if c.family == "pushfold":
             hero = c.spot.hero.upper()
             villain = "BB" if hero == "SB" else "SB"
             roles = {hero: ("you", None), villain: ("villain", c.villain)}
+            stack = float(c.spot.depth)
+            if hero == "BB":
+                bets["SB"] = stack  # the SB jammed
         else:
             spot, drill = c.spot, c.drill
             roles[spot.seat] = ("you", None)
+            stack = spot.stack
             for kind, seat in spot.opponents():
                 if kind == "limper":
                     roles[seat] = ("limper", drill.limpers_type)
+                    bets[seat] = self.format.limp
                 elif kind == "opener":
                     roles[seat] = ("opener", drill.opener_type)
+                    bets[seat] = spot.size
                 else:
                     roles[seat] = ("behind", drill.table_type)
         out = []
         for seat in self.format.seats:
             role, kind = roles.get(seat, ("folded", None))
-            entry = {"seat": seat, "role": role}
+            bet = bets.get(seat, 0.0)
+            entry = {"seat": seat, "role": role, "bet": bet, "stack": stack - bet}
             if kind:
                 t = self.types[kind]
                 card = self.pool.type_card(kind) if self.pool else S.type_card(t)
@@ -694,6 +765,11 @@ def _spot_name(row: dict) -> str:
 _SIZED = re.compile(r"(Bet|Raise|AllIn)\((\d+)\)")
 
 
+def _class_name(combo: str) -> str:
+    """A combo like "AhKd" as its class, "AKo"."""
+    return CLASS_NAMES[class_of(make_combo(*parse_cards(combo)))]
+
+
 def _size_label(action: str) -> str:
     """A library action as the page shows it: the solver sizes in chips of 0.1 bb."""
     m = _SIZED.fullmatch(action)
@@ -716,6 +792,8 @@ class PostflopSession:
     _current: PostflopDrill | None = None
     _repeat: bool = False
     _result: dict | None = None
+    _pending: Future | None = None
+    """The current drill's range chart (`_chart`)."""
     _missed: list[tuple[int, PostflopDrill]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -730,8 +808,52 @@ class PostflopSession:
         self._repeat = bool(self._missed and self._missed[0][0] <= self.drills + 1)
         self._current = self._missed.pop(0)[1] if self._repeat else self.trainer.next()
         self._result = None
+        self._pending = _CHARTS.submit(self._chart, self._current)
         self.drills += 1
         return self.view()
+
+    def _chart(self, c: PostflopDrill) -> dict:
+        """The solver's mix for each class in the node's range, averaged over its combos."""
+        node = library.load(c.spot, c.flop)["nodes"][c.node]
+        rows: dict[str, list] = {}
+        for combo, freqs in node["hands"].items():
+            rows.setdefault(_class_name(combo), []).append(freqs)
+        mixes = {
+            name: {
+                a: sum(col) / (100 * len(fs))
+                for a, col in zip(c.actions, zip(*fs, strict=True), strict=True)
+            }
+            for name, fs in rows.items()
+        }
+        return _chart(_class_name(c.hand), mixes, _size_label)
+
+    def chart(self) -> Future:
+        """The answered drill's range chart; it may still be building."""
+        if self._current is None or self._result is None:
+            raise PlayError("answer the drill first")
+        return self._pending
+
+    def _table(self, c: PostflopDrill) -> tuple[list[dict], float]:
+        """(both seats, the pot) on the flop: heads-up the BB is out of position and the button
+        in it; when you face a bet, the opponent's chips are the bet its parent node made."""
+        pot_type, depth = library.SPOTS[c.spot]
+        put_in = float(pot_line(depth, pot_type)[1])
+        bet = 0.0
+        if c.node.endswith("Bet"):
+            parent = c.node.rsplit(" ", 1)[0] if " " in c.node else ""
+            actions = library.load(c.spot, c.flop)["nodes"].get(parent, {}).get("actions", [])
+            sizes = [m for a in actions if (m := _SIZED.fullmatch(a)) and m[1] == "Bet"]
+            bet = int(sizes[0][2]) / CHIPS_PER_BB if sizes else 0.0
+        them = {"Check": "checked", "Bet": "bet", "Check Bet": "bet"}.get(c.node, "behind")
+        oop = c.node in ("", "Check Bet")
+        roles = {"BB": "you" if oop else them, "BTN": them if oop else "you"}
+        seats = []
+        for seat, role in roles.items():
+            chips = 0.0 if role == "you" else bet
+            seats.append(
+                {"seat": seat, "role": role, "bet": chips, "stack": depth - put_in - chips}
+            )
+        return seats, 2 * put_in + bet
 
     def act(self, action: str) -> dict:
         c = self._current
@@ -808,6 +930,7 @@ class PostflopSession:
         if c is None:
             return {"game": "trainer", "summary": self.summary()}
         a, b = parse_cards(c.hand)
+        seats, pot = self._table(c)
         view: dict = {
             "game": "trainer",
             "drill": self.drills,
@@ -815,13 +938,14 @@ class PostflopSession:
             "family": "postflop",
             "family_name": "Postflop, heads-up",
             "cards": [card_str(a), card_str(b)],
+            "board": [card_str(x) for x in parse_cards(c.flop)],
             "hand": c.hand,
-            "seats": [],
+            "seats": seats,
             "actions": [{"action": _size_label(x), "label": _size_label(x)} for x in c.actions],
             "your_turn": self._result is None,
             "summary": self.summary(),
             "headline": f"Flop {c.flop} ({c.spot}). {NODE_TEXT[c.node]}",
-            "pot": None,
+            "pot": round(pot, 2),
             "ranges": [
                 "Both players use the solver's ranges for this spot. Frequencies come from a "
                 "solved flop; there is no EV, so a play is graded by how often the solver makes it."

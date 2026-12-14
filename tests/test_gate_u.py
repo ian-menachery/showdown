@@ -12,7 +12,8 @@ from showdown import lessons
 from showdown import sixmax as S
 from showdown.bot.policy import LeducStrategy, PushFoldStrategy
 from showdown.bot.server import App, PlayServer
-from showdown.bot.sessions import PlayError, SixmaxSession
+from showdown.bot.sessions import CHART_KINDS, PlayError, SixmaxSession, chart_kind
+from showdown.equity.cards import CLASS_NAMES
 
 
 @pytest.fixture(scope="module")
@@ -67,6 +68,46 @@ def test_each_family_deals_grades_and_logs(strategy, tmp_path, family) -> None:
     assert len(rows) == 2 and all(r["family"] == family for r in rows)
     if family == "open":
         assert "Gate Z" in v["note"]
+
+
+@pytest.mark.parametrize("family", ["sixmax", "open", "pushfold"])
+def test_the_range_chart_agrees_with_the_grade(strategy, tmp_path, family) -> None:
+    s = _session(strategy, tmp_path, families=(family,), seed=6)
+    v = s.new_hand()
+    with pytest.raises(PlayError, match="answer"):
+        s.chart()  # the chart would give the answer away
+    r = s.act(v["actions"][0]["action"])["result"]
+    chart = s.chart().result(timeout=120)
+    assert [c["hand"] for c in chart["cells"]] == list(CLASS_NAMES) and chart["hero"] == v["hand"]
+    mine = chart["cells"][CLASS_NAMES.index(v["hand"])]
+    assert mine["text"] == r["best"] and mine["mix"] == [[chart_kind(r["best"]), 1.0]]
+    kinds = {c["mix"][0][0] for c in chart["cells"]}
+    assert kinds <= set(CHART_KINDS) and all(len(c["mix"]) == 1 for c in chart["cells"])
+
+
+def test_seats_carry_their_chips_and_stacks(strategy, tmp_path) -> None:
+    v = _session(strategy, tmp_path, seat="BB", limpers=2, ante=0.5, seed=1).new_hand()
+    bets = {x["seat"]: x["bet"] for x in v["seats"]}
+    limpers = [x["seat"] for x in v["seats"] if x["role"] == "limper"]
+    assert len(limpers) == 2 and all(bets[x] == 1.0 for x in limpers)
+    assert bets["SB"] == 0.5 and bets["BB"] == 1.0 and sum(bets.values()) + 6 * 0.5 == v["pot"]
+    assert all(x["stack"] == 100.0 - x["bet"] for x in v["seats"])
+    v = _session(strategy, tmp_path, families=("open",), seed=2).new_hand()
+    opener = next(x for x in v["seats"] if x["role"] == "opener")
+    assert opener["bet"] in S.SIXMAX.open_sizes
+    v = _session(strategy, tmp_path, families=("pushfold",), seat="BB", seed=3).new_hand()
+    sb = next(x for x in v["seats"] if x["seat"] == "SB")
+    assert sb["stack"] == 0.0 and sb["bet"] + 1.0 == v["pot"]  # the SB jammed
+
+
+def test_chart_kinds() -> None:
+    assert [chart_kind(a) for a in ("fold", "check", "limp", "complete", "call")] == ["fold"] + [
+        "call"
+    ] * 4
+    assert {chart_kind(a) for a in ("open to 2.5", "3-bet to 7.5", "Bet(17)", "Raise(67)")} == {
+        "raise"
+    }
+    assert {chart_kind(a) for a in ("jam", "all-in", "AllIn(975)")} == {"allin"}
 
 
 def test_filters(strategy, tmp_path) -> None:
@@ -148,5 +189,14 @@ def test_the_routes(server) -> None:
     assert v["family"] == "pushfold"
     r = _post(server, "/api/act", {"session": created["session"], "action": "fold"})
     assert r["result"]["label"] in S.LABELS
+    assert len(_post(server, "/api/chart", {"session": created["session"]})["cells"]) == 169
+    _post(server, "/api/hand", {"session": created["session"]})
+    with pytest.raises(urllib.error.HTTPError) as error:
+        _post(server, "/api/chart", {"session": created["session"]})  # not answered yet
+    assert error.value.code == 400
+    leduc = _post(server, "/api/session", {"game": "leduc", "seed": 1})
+    with pytest.raises(urllib.error.HTTPError) as error:
+        _post(server, "/api/chart", {"session": leduc["session"]})
+    assert error.value.code == 400
     with pytest.raises(urllib.error.HTTPError):
         _post(server, "/api/session", {"game": "trainer", "limpers": "many"})

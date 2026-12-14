@@ -33,6 +33,8 @@ SIXMAX_SAMPLES = 10_000
 """Monte Carlo samples for one six-max spot typed into /live (the CLI's default is 40,000)."""
 MAX_SESSIONS = 200
 """Oldest sessions are dropped past this, so memory stays bounded."""
+CHART_TIMEOUT = 60.0
+"""Seconds to wait for a drill's range chart (a six-max one takes about 6 s)."""
 REVIEW_MAX_BODY = 20_000_000
 """The Review tab posts a whole hand-history file (DECISIONS 63)."""
 
@@ -127,6 +129,16 @@ class App:
         session, lock = self._get(body.get("session"))
         with lock:
             return session.act(str(body.get("action")))  # type: ignore[attr-defined]
+
+    def chart(self, body: dict) -> dict:
+        """The answered trainer drill's range chart; waits while it builds (six-max: about 6 s),
+        outside the session's lock so the next drill can be dealt meanwhile."""
+        session, lock = self._get(body.get("session"))
+        if not hasattr(session, "chart"):
+            raise PlayError("only trainer drills have a range chart")
+        with lock:
+            pending = session.chart()
+        return pending.result(timeout=CHART_TIMEOUT)
 
     def summary(self, sid: str | None) -> dict:
         session, lock = self._get(sid)
@@ -390,6 +402,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/session": app.create,
             "/api/hand": app.hand,
             "/api/act": app.act,
+            "/api/chart": app.chart,
             "/api/review": app.review,
             "/api/advise": app.advise,
             "/api/sixmax": app.sixmax,

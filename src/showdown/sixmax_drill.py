@@ -71,6 +71,8 @@ class Drill:
     limpers_type: str | None = None
     table_type: str | None = None
     opener_type: str | None = None
+    dealt: S.Profile | None = None
+    """The composed profile the deal used, for `Trainer.chart`."""
 
 
 class Trainer:
@@ -137,6 +139,11 @@ class Trainer:
             self._deal(spot, profile), hand, S.outcome_table(self._deal(spot, profile))
         )
 
+    def chart(self, drill: Drill) -> list[S.Answer]:
+        """All 169 classes' answers in the drill's spot, each from a fresh copy of the deal as
+        `_hand` grades the drill, so the drill's own class matches its answer."""
+        return [S.evaluate(self._deal(drill.spot, drill.dealt), i, drill.table) for i in range(169)]
+
     def opener(self, seat: str, kind: str) -> S.Opener:
         return S.opener(seat, kind, profiles=self._base, types=self._types, fmt=self.fmt)
 
@@ -187,7 +194,7 @@ class Trainer:
             a = S.evaluate(d, class_of(combo), table)
             clear_fold = a.best == "fold" and a.tier == "clear"
             if not clear_fold or self.rng.random() < SHOW_CLEAR_FOLD:
-                self.last = Drill(spot, combo, a, d.profile, d, table, lt, tt, ot)
+                self.last = Drill(spot, combo, a, d.profile, d, table, lt, tt, ot, profile)
                 return self.last
 
 

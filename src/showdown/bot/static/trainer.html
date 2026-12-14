@@ -12,6 +12,9 @@
     --card: #ffffff; --red: #b3261e; --black: #1d1d1f;
     --best: #1f6f5c; --correct: #2f6f9f; --inaccuracy: #9a7400; --wrong: #b35a14; --blunder: #b3261e;
     --hero: #fff6d8;
+    --good: #1e8e4a; --good-bg: #e3f5ea; --meh: #c47f00; --meh-bg: #fdf1d8;
+    --bad: #c62828; --bad-bg: #fbe4e2;
+    --k-fold: #b9c0c8; --k-call: #4a90d9; --k-raise: #ee8a3a; --k-allin: #9b59b6; --k-none: #eeede9;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -20,6 +23,8 @@
       --card: #f4f3ef; --red: #c0352b; --black: #1d1d1f;
       --best: #4fb596; --correct: #6fa8dc; --inaccuracy: #e0b43a; --wrong: #f0975a; --blunder: #f07067;
       --hero: #3a3420;
+      --good: #3fbf6f; --good-bg: #183324; --meh: #e0a83a; --meh-bg: #3a2f17;
+      --bad: #f0605a; --bad-bg: #3c1d1c; --k-none: #2a2c30;
     }
   }
   * { box-sizing: border-box; }
@@ -44,18 +49,78 @@
   .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
   .tabs button { background: transparent; color: var(--ink); border-color: var(--line); }
   .tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  .table { background: var(--felt); border-radius: 10px; padding: 12px; }
-  .seats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-  @media (max-width: 640px) { .seats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .seat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px;
-          min-height: 76px; font-size: 13px; }
-  .seat.you { background: var(--hero); border-color: var(--accent); }
-  .seat.folded { opacity: .55; }
-  .seat .name { font-weight: 650; }
-  .seat .role { color: var(--muted); }
-  .badge { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 10px;
-           border: 1px solid var(--line); font-size: 12px; cursor: pointer; background: var(--bg);
-           color: var(--ink); }
+  /* The table: seats round a felt oval, chips in front of them, the pot and board in the middle. */
+  .tablewrap { position: relative; aspect-ratio: 2.1 / 1; min-height: 250px; margin: 4px 0 6px; }
+  .felt { position: absolute; inset: 13% 8%; border-radius: 50%;
+          background: radial-gradient(ellipse at center, #2f8a5c 0%, #1e6343 70%, #174e35 100%);
+          border: 9px solid #6b4426; box-shadow: inset 0 0 24px rgba(0,0,0,.45), 0 3px 10px rgba(0,0,0,.25);
+          transition: box-shadow .25s; }
+  .felt.good { box-shadow: inset 0 0 24px rgba(0,0,0,.45), 0 0 0 5px var(--good); }
+  .felt.meh { box-shadow: inset 0 0 24px rgba(0,0,0,.45), 0 0 0 5px var(--meh); }
+  .felt.bad { box-shadow: inset 0 0 24px rgba(0,0,0,.45), 0 0 0 5px var(--bad); }
+  .center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+            display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .pot { color: #fff; font-weight: 700; background: rgba(0,0,0,.3); padding: 2px 12px;
+         border-radius: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .pot:empty { display: none; }
+  .seat { position: absolute; transform: translate(-50%, -50%); width: 92px; text-align: center;
+          background: #22262a; color: #f2f2f2; border: 2px solid #3d434a; border-radius: 10px;
+          padding: 4px 4px 5px; font-size: 12px; line-height: 1.25; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .seat.you { border-color: #f2c94c; background: #2d2a1c; }
+  .seat.folded { opacity: .45; }
+  .seat .name { font-weight: 700; font-size: 13px; }
+  .seat .stack { color: #c9cdd2; font-variant-numeric: tabular-nums; }
+  .seat .role { color: #9fe0bd; font-weight: 600; }
+  .seat.folded .role { color: #aab0b6; font-weight: 400; }
+  .seat.you .role { color: #f2c94c; }
+  .chip { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center;
+          gap: 4px; color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+          text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .chip::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: #e8b931;
+                  border: 2px dashed #fff; box-sizing: border-box; }
+  .dealer { position: absolute; transform: translate(-50%, -50%); width: 20px; height: 20px;
+            border-radius: 50%; background: #fff; color: #111; font: 700 11px/20px system-ui;
+            text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+  .badge { display: inline-block; margin-top: 3px; padding: 0 7px; border-radius: 10px;
+           border: 1px solid #5b636b; font-size: 11px; cursor: pointer; background: #343a40;
+           color: #f2f2f2; }
+  .hero-hand { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .cards.big .card { width: 58px; height: 82px; font-size: 24px; border-radius: 8px;
+                     box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+  /* Grading: green for right, amber for close, red for wrong. */
+  .verdict { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 12px 14px;
+             border-radius: 10px; border-left: 8px solid; margin-bottom: 8px; }
+  .verdict .big { font-size: 24px; font-weight: 800; }
+  .verdict.good { background: var(--good-bg); border-color: var(--good); }
+  .verdict.good .big { color: var(--good); }
+  .verdict.meh { background: var(--meh-bg); border-color: var(--meh); }
+  .verdict.meh .big { color: var(--meh); }
+  .verdict.bad { background: var(--bad-bg); border-color: var(--bad); }
+  .verdict.bad .big { color: var(--bad); }
+  .right-play { font-size: 17px; font-weight: 650; margin: 2px 0 6px; }
+  .actions button { min-width: 92px; font-weight: 600; padding: 10px 16px; background: var(--panel);
+                    color: var(--ink); border: 2px solid var(--line); }
+  .actions button:not(:disabled):hover { border-color: var(--accent); }
+  .actions button.k-fold { border-left: 6px solid var(--k-fold); }
+  .actions button.k-call { border-left: 6px solid var(--k-call); }
+  .actions button.k-raise { border-left: 6px solid var(--k-raise); }
+  .actions button.k-allin { border-left: 6px solid var(--k-allin); }
+  .actions button.picked.good { background: var(--good); border-color: var(--good); color: #fff; opacity: 1; }
+  .actions button.picked.meh { background: var(--meh); border-color: var(--meh); color: #fff; opacity: 1; }
+  .actions button.picked.bad { background: var(--bad); border-color: var(--bad); color: #fff; opacity: 1; }
+  .actions button.right:not(.picked) { border-color: var(--good); box-shadow: 0 0 0 2px var(--good);
+                                       opacity: 1; }
+  .stat.good .v { color: var(--good); } .stat.bad .v { color: var(--bad); } .stat.meh .v { color: var(--meh); }
+  /* The range chart: each class coloured by its best play (mixes split the cell). */
+  .grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; max-width: 520px;
+          margin: 6px 0; }
+  .cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+          font-size: 10px; font-weight: 600; color: #111; border-radius: 3px; background: var(--k-none);
+          overflow: hidden; }
+  .cell.hero { outline: 3px solid var(--ink); outline-offset: -1px; z-index: 1; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+                         margin-right: 5px; vertical-align: -1px; background: var(--sw); }
   .trait { font-size: 13px; color: var(--muted); margin: 8px 0 0; min-height: 1.2em; }
   .headline { font-weight: 600; margin: 10px 0 4px; }
   .cards { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
@@ -156,12 +221,13 @@
 
   <section id="drill" class="hidden">
     <h2 id="family-name">Drill</h2>
-    <div class="table">
-      <div class="seats" id="seats"></div>
-      <p class="trait" id="trait">Click a type badge to see its trait card.</p>
+    <div class="tablewrap" id="tablewrap">
+      <div class="felt" id="felt"><div class="center">
+        <div class="cards" id="board"></div><div class="pot" id="pot"></div></div></div>
     </div>
-    <p class="headline" id="headline"></p>
-    <div class="cards" id="cards"></div>
+    <p class="trait" id="trait">Click a type badge to see its trait card.</p>
+    <div class="hero-hand"><div class="cards big" id="cards"></div>
+      <p class="headline" id="headline"></p></div>
     <p class="warn hidden" id="note"></p>
     <div class="actions" id="actions"></div>
     <p class="note">Keys: 1-9 choose an action, Enter or N for the next drill.</p>
@@ -170,10 +236,17 @@
 
   <section id="result" class="hidden">
     <h2>Result</h2>
-    <div><span class="label-chip" id="label"></span> <span id="lost"></span></div>
+    <div class="verdict" id="verdict"><span class="big" id="label"></span> <span id="lost"></span></div>
+    <p class="right-play" id="right-play"></p>
+    <ul class="lines" id="why"></ul>
+    <div id="chart-box">
+      <h2>Range chart: the best play with every hand here</h2>
+      <div class="legend" id="legend"></div>
+      <div class="grid" id="grid"></div>
+      <p class="note" id="chart-note"></p>
+    </div>
     <table class="ev"><thead><tr><th>Action</th><th id="ev-h1">EV (bb)</th><th id="ev-h2">% of pot</th></tr></thead>
       <tbody id="ev"></tbody></table>
-    <ul class="lines" id="why"></ul>
     <p id="standard"></p>
     <details><summary>Band and verdict</summary><pre id="band"></pre></details>
     <details id="lesson-box"><summary id="lesson-title">Lesson</summary>
@@ -227,15 +300,46 @@ function card(text) {
 
 function fmt(x, digits = 2) { return (x >= 0 ? "+" : "") + x.toFixed(digits); }
 
-function renderSeats(seats) {
-  const box = $("seats");
-  box.replaceChildren();
-  for (const s of seats) {
+const ROLE_TEXT = { you: "You", folded: "Folded", limper: "Limped", opener: "Opened", behind: "To act",
+                    checked: "Checked", bet: "Bet" };
+const TONE = { Best: "good", Correct: "good", Inaccuracy: "meh", Wrong: "bad", Blunder: "bad" };
+const ICON = { good: "✓", meh: "~", bad: "✗" };
+const KIND_NAMES = { fold: "Fold", call: "Check / call / limp", raise: "Bet / raise", allin: "All-in" };
+const num = (x) => String(Math.round(x * 100) / 100);
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+// The chart colour of an action, as sessions.chart_kind.
+function kindOf(action) {
+  const a = action.toLowerCase();
+  if (a === "fold") return "fold";
+  if (a === "jam" || a.startsWith("all-in") || a.startsWith("allin")) return "allin";
+  if (a.includes(" to ") || a.startsWith("bet") || a.startsWith("raise")) return "raise";
+  return "call";
+}
+
+// Puts an element on an ellipse round the table's centre: rx and ry in % of the table.
+function place(el, angle, rx, ry) {
+  el.style.left = 50 + rx * Math.cos(angle) + "%";
+  el.style.top = 50 + ry * Math.sin(angle) + "%";
+  return el;
+}
+
+// Seats round the felt in action order, clockwise, with you at the bottom.
+function renderTable(v) {
+  const wrap = $("tablewrap");
+  wrap.querySelectorAll(".seat, .chip, .dealer").forEach((el) => el.remove());
+  const unit = v.unit || "bb";
+  const seats = v.seats;
+  const hero = Math.max(0, seats.findIndex((s) => s.role === "you"));
+  seats.forEach((s, i) => {
+    const angle = Math.PI / 2 + (2 * Math.PI * (i - hero)) / seats.length;
     const el = document.createElement("div");
     el.className = "seat " + (s.role === "you" ? "you" : s.role === "folded" ? "folded" : "");
-    el.innerHTML = `<div class="name"></div><div class="role"></div>`;
+    el.innerHTML = `<div class="name"></div><div class="stack"></div><div class="role"></div>`;
     el.querySelector(".name").textContent = s.seat;
-    el.querySelector(".role").textContent = s.role;
+    el.querySelector(".stack").textContent = `${num(s.stack)} ${unit}`;
+    el.querySelector(".role").textContent =
+      s.role === "villain" ? (s.stack <= 0 ? "All-in" : "To act") : ROLE_TEXT[s.role] || s.role;
     if (s.type_name) {
       const b = document.createElement("button");
       b.className = "badge";
@@ -244,13 +348,84 @@ function renderSeats(seats) {
       b.onclick = () => { $("trait").textContent = s.card; };
       el.appendChild(b);
     }
-    box.appendChild(el);
+    wrap.appendChild(place(el, angle, 43, 40));
+    if (s.bet > 0) {
+      const chip = document.createElement("div");
+      chip.className = "chip";
+      chip.textContent = num(s.bet);
+      wrap.appendChild(place(chip, angle, 26, 21));
+    }
+    if (s.seat === "BTN") {
+      const d = document.createElement("div");
+      d.className = "dealer";
+      d.textContent = "D";
+      wrap.appendChild(place(d, angle + 0.4, 31, 27));
+    }
+  });
+  $("board").replaceChildren(...(v.board || []).map(card));
+  $("pot").textContent = v.pot == null ? "" : `Pot ${num(v.pot)} ${unit}`;
+}
+
+// Colours the answered drill's buttons: yours green, amber or red; the right one ringed green.
+function markActions(v, r) {
+  const tone = TONE[r.label] || "meh";
+  [...$("actions").children].forEach((b, i) => {
+    const a = v.actions[i].action;
+    if (a === chosen) b.classList.add("picked", tone);
+    if (a === r.best) b.classList.add("right");
+    b.textContent = (a === r.best ? "✓ " : a === chosen ? ICON[tone] + " " : "") + v.actions[i].label;
+  });
+}
+
+let chartFor = "";
+async function loadChart(n) {
+  const drill = `${session}:${n}`;
+  if (chartFor === drill) return;
+  chartFor = drill;
+  $("grid").replaceChildren();
+  $("legend").replaceChildren();
+  $("chart-note").textContent = "Building the chart…";
+  try {
+    const c = await api("/api/chart", { session });
+    if (chartFor === drill) renderChart(c);
+  } catch (e) {
+    if (chartFor === drill) $("chart-note").textContent = "No chart: " + e.message;
   }
 }
 
+function renderChart(c) {
+  const seen = new Set();
+  $("grid").replaceChildren(...c.cells.map((x) => {
+    const el = document.createElement("div");
+    el.className = "cell" + (x.hand === c.hero ? " hero" : "");
+    el.textContent = x.hand;
+    el.title = `${x.hand}: ${x.text}`;
+    let at = 0;
+    const stops = x.mix.map(([k, share], i) => {
+      seen.add(k);
+      const from = at;
+      at = i === x.mix.length - 1 ? 100 : at + 100 * share;
+      return `var(--k-${k}) ${from}% ${at}%`;
+    });
+    if (stops.length) el.style.background = `linear-gradient(to right, ${stops.join(", ")})`;
+    return el; }));
+  $("legend").replaceChildren(...Object.keys(KIND_NAMES).filter((k) => seen.has(k)).map((k) => {
+    const s = document.createElement("span");
+    s.style.setProperty("--sw", `var(--k-${k})`);
+    s.textContent = KIND_NAMES[k];
+    return s; }));
+  $("chart-note").textContent = (c.cells.some((x) => x.mix.length > 1)
+    ? "Split cells are mixes: the widths show how often the solver plays each. " : "") +
+    "Your hand is outlined; hover a cell for the exact play.";
+}
+
 function renderResult(r, chosen) {
-  $("label").textContent = r.label;
-  $("label").className = "label-chip " + r.label;
+  const tone = TONE[r.label] || "meh";
+  $("verdict").className = "verdict " + tone;
+  $("label").textContent = `${ICON[tone]} ${r.label}`;
+  $("felt").className = "felt " + tone;
+  const most = r.freq !== undefined ? "The solver's most common play" : "The right play";
+  $("right-play").textContent = chosen === r.best ? `${cap(r.best)}: you found it.` : `${most}: ${cap(r.best)}.`;
   $("lost").textContent = r.freq !== undefined
     ? `you chose ${chosen}: the solver plays it ${r.freq}% of the time` +
       (chosen === r.best ? ", its most common action" : `; its most common is ${r.best}`)
@@ -287,7 +462,8 @@ function renderSummary(s) {
                  ["bb lost", s.bb_lost.toFixed(2)]];
   for (const label of ["Best", "Correct", "Inaccuracy", "Wrong", "Blunder"]) items.push([label, g[label] || 0]);
   $("stats").replaceChildren(...items.map(([k, v]) => {
-    const el = document.createElement("div"); el.className = "stat";
+    const el = document.createElement("div");
+    el.className = "stat " + (TONE[k] || "");
     el.innerHTML = `<div class="v"></div><div class="k"></div>`;
     el.querySelector(".v").textContent = v; el.querySelector(".k").textContent = k; return el; }));
   const spots = Object.entries(s.misses_by_spot || {}).map(([k, v]) => `${k} ${v}`).join("; ");
@@ -304,11 +480,11 @@ function render(v) {
   if (!v.family) return;
   $("drill").classList.remove("hidden");
   $("family-name").textContent = `Drill ${v.drill}: ${v.family_name}`;
-  renderSeats(v.seats);
+  renderTable(v);
+  $("felt").className = "felt";
   $("trait").textContent = "Click a type badge to see its trait card.";
   $("trait").classList.toggle("hidden", !v.seats.some((s) => s.type_name));
-  $("headline").textContent = (v.repeat ? "Repeat of a spot you missed. " : "") +
-    v.headline + (v.pot == null ? "" : ` Pot ${v.pot} bb.`);
+  $("headline").textContent = (v.repeat ? "Repeat of a spot you missed. " : "") + v.headline;
   $("cards").replaceChildren(...v.cards.map(card));
   $("note").textContent = v.note || "";
   $("note").classList.toggle("hidden", !v.note);
@@ -316,11 +492,16 @@ function render(v) {
   $("actions").replaceChildren(...v.actions.map((a, i) => {
     const b = document.createElement("button");
     b.textContent = `${i + 1}  ${a.label}`;
+    b.className = "k-" + kindOf(a.action);
     b.disabled = !v.your_turn;
     b.onclick = () => { chosen = a.action; guarded(() => api("/api/act", { session, action: a.action })); };
     return b; }));
   $("result").classList.toggle("hidden", !v.result);
-  if (v.result) renderResult(v.result, chosen);
+  if (v.result) {
+    renderResult(v.result, chosen);
+    markActions(v, v.result);
+    loadChart(v.drill);
+  }
 }
 
 $("start").onclick = () => guarded(async () => {

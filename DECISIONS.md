@@ -5170,3 +5170,24 @@ each reproduced on a named hand (`test_named_hands_track_from_hero_turn_frames`)
 - **Hand 170:** a raise that only folds follow is never seen, so it is written at the smallest legal size and
   counted as unseen. With 3 or more players, the check for "no cards shown" counted Ian's own cards, which are
   always on his screen; it now leaves them out. Heads-up keeps DECISIONS 42's check.
+
+### 78. The trainer draws a table, colours the grade and shows the spot's range chart (2026-12-13)
+
+**Ian's ask (2026-12-13):** after trying the pages, he found them "bland and boring". He wants right answers green and
+wrong ones red, a real table, fuller feedback, and no push/fold hands where he never acts. He picked the trainer
+first. The details below were **decided without Ian** and are reversible. Nothing changes an answer or a grade:
+no gate.
+- **The table.** The seats sit round a felt oval in action order, with Ian at the bottom. Each seat shows its
+  stack, its chips in front and its role, and the button has a "D". The pot and, postflop, the board are in the
+  middle. Postflop drills show both heads-up seats: the BB out of position and the button in position. They also
+  show the library spot's pot and the bet Ian faces, taken from the parent node's bet.
+- **Colours.** Best and Correct are green, Inaccuracy is amber, and Wrong and Blunder are red. The colour goes on
+  the verdict, Ian's button and the felt's rim, and the right action is ringed green.
+- **The range chart.** After the answer, a 13 × 13 chart shows the best play for every hand in the same spot.
+  Six-max cells come from the drill's own deal, each class from a fresh copy as `Trainer._hand` grades, so Ian's
+  cell always matches his grade. Push/fold cells come from `typed_spot` against the same type and depth. Postflop
+  cells show the solver's mix averaged over each class's combos, and hands outside the range are blank. The
+  colours are fold grey, check/call/limp blue, bet/raise orange and all-in purple. A six-max chart takes about
+  6 s, so it builds in the background from the deal, and the server refuses it until the drill is answered.
+- **Push/fold play page.** A hand the bot folds before Ian acts is dealt past. Its 0.5 bb stays in the result, and
+  a line counts the skipped hands. The grade box is green or red too.

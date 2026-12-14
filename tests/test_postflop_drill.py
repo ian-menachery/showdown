@@ -11,6 +11,7 @@ import pytest
 from showdown.bot.sessions import PlayError, PostflopSession
 from showdown.postflop import library
 from showdown.postflop.drill import LibraryEmpty, PostflopDrill, PostflopTrainer, grade
+from showdown.postflop.spot import pot_line
 
 OOP = {
     "reached": True,
@@ -124,7 +125,7 @@ def test_solver_sizes_read_in_bb(lib, tmp_path) -> None:
     s = PostflopSession(spot="SRP100", seed=4, log_dir=tmp_path / "logs")
     s.new_hand()
     raw = ("Fold", "Call", "Raise(67)", "AllIn(975)")
-    s._current = PostflopDrill("SRP100", "Qc8d3h", "Bet", "IP", "Kc8c", raw, (0, 55, 45, 0))
+    s._current = PostflopDrill("SRP100", "Kc7d6c", "Bet", "IP", "Kh8c", raw, (0, 55, 45, 0))
     names = [a["action"] for a in s.view()["actions"]]
     assert names == ["Fold", "Call", "Raise to 6.7 bb", "All-in 97.5 bb"]
     r = s.act("Raise to 6.7 bb")["result"]
@@ -135,6 +136,50 @@ def test_solver_sizes_read_in_bb(lib, tmp_path) -> None:
     s._current = replace(s._current, node="", actions=("Check", "Bet(17)"), freqs=(99, 1))
     s._result = None
     assert [a["action"] for a in s.view()["actions"]] == ["Check", "Bet 1.7 bb"]
+
+
+def test_the_chart_averages_each_class_over_its_combos(lib, tmp_path) -> None:
+    node = {
+        "reached": True,
+        "player": "OOP",
+        "actions": ["Check", "Bet(17)", "AllIn(975)"],
+        "hands": {"AsAd": [10, 90, 0], "AhAc": [30, 50, 20], "7h2c": [100, 0, 0]},
+    }
+    with gzip.open(lib / "SRP100" / "Jd5s3c.json.gz", "wt", encoding="utf-8") as f:
+        json.dump({"spot": "SRP100", "flop": "Jd5s3c", "nodes": {"": node}}, f)
+    s = PostflopSession(spot="SRP100", seed=4, log_dir=tmp_path / "logs")
+    v = s.new_hand()
+    with pytest.raises(PlayError, match="answer"):
+        s.chart()
+    s.act(v["actions"][0]["action"])
+    assert len(s.chart().result(timeout=10)["cells"]) == 169
+    drill = PostflopDrill(
+        "SRP100", "Jd5s3c", "", "OOP", "AsAd", tuple(node["actions"]), (10, 90, 0)
+    )
+    chart = s._chart(drill)
+    cells = {c["hand"]: c for c in chart["cells"]}
+    assert chart["hero"] == "AA"
+    assert cells["AA"]["mix"] == [["call", 0.2], ["raise", 0.7], ["allin", 0.1]]
+    assert cells["AA"]["text"] == "Check 20%, Bet 1.7 bb 70%, All-in 97.5 bb 10%"
+    assert cells["72o"]["mix"] == [["call", 1.0]] and cells["72o"]["text"] == "Check"
+    assert cells["KK"] == {"hand": "KK", "mix": [], "text": "not in range"}
+    assert v.get("board") and len(v["board"]) == 3
+
+
+def test_the_table_shows_both_seats_and_the_bet_you_face(lib, tmp_path) -> None:
+    with gzip.open(lib / "SRP100" / "Jd5s3c.json.gz", "wt", encoding="utf-8") as f:
+        json.dump({"nodes": {"": {"actions": ["Check", "Bet(17)", "AllIn(975)"]}}}, f)
+    s = PostflopSession(spot="SRP100", seed=4, log_dir=tmp_path / "logs")
+    put_in = pot_line(100, "srp")[1]
+    drill = PostflopDrill("SRP100", "Jd5s3c", "Bet", "IP", "AsAd", ("Fold", "Call"), (0, 100))
+    seats, pot = s._table(drill)
+    assert {x["seat"]: (x["role"], x["bet"]) for x in seats} == {
+        "BB": ("bet", 1.7),
+        "BTN": ("you", 0.0),
+    }
+    assert pot == 2 * put_in + 1.7 and seats[0]["stack"] == 100 - put_in - 1.7
+    seats, pot = s._table(replace(drill, node=""))
+    assert [x["role"] for x in seats] == ["you", "behind"] and pot == 2 * put_in
 
 
 def _app(tmp_path):
@@ -155,6 +200,6 @@ def test_the_app_plays_a_postflop_drill_end_to_end(lib, tmp_path, monkeypatch) -
     made = app.create({"game": "trainer", "family": "postflop", "seed": 7})
     sid = made["session"]
     v = app.hand({"session": sid})
-    assert v["family"] == "postflop" and v["pot"] is None
+    assert v["family"] == "postflop" and v["pot"] > 0 and len(v["seats"]) == 2
     v = app.act({"session": sid, "action": v["actions"][0]["action"]})
     assert v["result"]["label"] and v["summary"]["drills"] == 1
