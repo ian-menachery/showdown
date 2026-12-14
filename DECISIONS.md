@@ -5235,3 +5235,74 @@ heuristics than a trainer like this".
    rules and gate are registered in the next entry before any chart code.
 3. **An audit of the other drills.** For every unopened and limped spot, it counts how many classes get each
    best kind. It is reported and changes nothing.
+
+### 80. The facing-an-open chart; Gate H pre-registered (2026-12-13)
+
+**Decided** (Ian's pick 2 in DECISIONS 79). The details were **decided without Ian** and are reversible.
+
+**The chart** (`showdown/vs_open_chart.py`) holds our own ranges from common 100 bb six-max practice. It was
+written before PokerStrategy's vs-open lists were opened in this work, and it is not tuned to them. It covers
+the 15 six-max (hero, opener) pairs. Each pair has five disjoint groups, strongest first:
+- **P**, premium value: QQ+ and AK in every pair;
+- **V**, value 3-bets;
+- **W**, strong calls;
+- **C**, calls;
+- **B**, 3-bet bluffs (suited blockers such as A5s);
+- everything else folds.
+
+**The opener's type picks the play for each group:**
+
+| Opener | P | V | W | C | B |
+|---|---|---|---|---|---|
+| standard, TAG | 3-bet | 3-bet | call | call | 3-bet |
+| Nit | 3-bet | call | call | fold | fold |
+| weak-tight | 3-bet | call | call | call | 3-bet |
+| LAG | 3-bet | 3-bet | 3-bet | call | 3-bet |
+| maniac, station | 3-bet | 3-bet | 3-bet | call | fold |
+
+The chart ignores the open's size and the ante.
+
+**The size:** a 3-bet is 3× the open in position and 4× from the blinds.
+
+**The grade:**
+- **Best:** the action's kind (fold, call, 3-bet) is the chart's. Either 3-bet size counts.
+- **Inaccuracy:** a call where the chart 3-bets, a 3-bet where it calls, or a jam with a P or V hand.
+- **Wrong:** a fold where the chart continues, or a call or 3-bet where it folds.
+- **Blunder:** any other jam. At 100 bb the chart never jams.
+- A chart drill has no bb lost: its lost and % lost are 0, and the page names the chart's play rather than an
+  EV.
+
+**The trainer page:**
+- six-max drills facing an open are graded by the chart (`sessions.OPEN_GRADING`);
+- their range grid is the chart itself;
+- the engine's EVs, why lines and Gate Z note are not shown for them;
+- the deal shows a chart fold one time in five, as the drill rule does for a clear fold;
+- ClubWPT drills, the CLI drill and the Review tab keep the engine;
+- Gate U's and Gate CW's tests pin the engine (`GATED_OPEN_GRADING`);
+- facing an open returns to Mixed once Gate H passes.
+
+**Gate H,** recorded before the chart is written. It passes when bars 1 to 3 pass.
+1. **Whole and disjoint.** For each of the 15 pairs and 7 types, every class gets exactly one of fold, call and
+   3-bet. Each pair's five groups parse and do not overlap.
+2. **Directions.**
+   - Gate Z bar 2's two rules on all 15 pairs: what continues against a Nit continues against a LAG and a
+     maniac, and what 3-bets against a Nit 3-bets against them too.
+   - For a fixed hero seat, against a standard opener, everything that continues against an earlier opener
+     also continues against a later one.
+   - No pair and type 3-bets more than 20% of the 1,326 combos.
+3. **PokerStrategy.** Gate Z bar 3's 7 spots, lists and per-class rule (DECISIONS 61), with the standard opener.
+   At least 85% of at least 100 compared classes must agree on continue vs fold. It is scored once, with no
+   change to the chart after.
+
+**Reported, not gated:** the three-way agreement, each spot's agreement, and each pair's 3-bet, call and fold
+shares by type.
+
+**The order:**
+1. This entry, committed and pushed.
+2. The chart, the session, the page and the tests.
+3. Gate H scored once and recorded in GATES.md. A failing bar gets one reproduce-and-fix, for a bug only.
+
+**Rules out:**
+- tuning the chart to PokerStrategy;
+- ante- or size-specific charts;
+- changing the engine or any other family's grade.
