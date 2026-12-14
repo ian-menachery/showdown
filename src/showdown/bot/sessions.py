@@ -725,6 +725,9 @@ class SixmaxSession:
             t = c.spot
             role = "SB: jam or fold" if t.hero == "sb" else "BB: the SB jams; call or fold"
             view |= {
+                "prompt": f"Heads-up, {t.depth} bb deep. Jam or fold?"
+                if t.hero == "sb"
+                else f"The small blind went all-in for {t.depth} bb. Call or fold?",
                 "headline": f"{t.depth} bb heads-up, you are the {role}. Tournament-style, no ICM.",
                 "pot": t.pot,
                 "ranges": [
@@ -740,8 +743,15 @@ class SixmaxSession:
                     spot, drill.profile, hand, self.types[drill.opener_type].name
                 )
                 view["note"] = GATE_Z_NOTE
+                view["prompt"] = f"The {spot.opener.seat} raised to {spot.size:g} {spot.fmt.unit}."
             else:
                 lines = S.describe_spot(spot, drill.profile, hand)
+                k = spot.limpers
+                view["prompt"] = (
+                    f"{('One', 'Two', 'Three')[k - 1]} player{'s' * (k > 1)} limped."
+                    if k
+                    else "Everyone folded to you."
+                )
             if self.pool is not None:
                 lines.insert(2, f"Player types {clubwpt.SOURCE}; the pool mix is Ian's notes.")
             view |= {"headline": lines[0], "pot": round(spot.pot, 2), "ranges": lines[1:]}
@@ -945,6 +955,7 @@ class PostflopSession:
             "your_turn": self._result is None,
             "summary": self.summary(),
             "headline": f"Flop {c.flop} ({c.spot}). {NODE_TEXT[c.node]}",
+            "prompt": NODE_TEXT[c.node],
             "pot": round(pot, 2),
             "ranges": [
                 "Both players use the solver's ranges for this spot. Frequencies come from a "

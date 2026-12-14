@@ -5191,3 +5191,14 @@ no gate.
   6 s, so it builds in the background from the deal, and the server refuses it until the drill is answered.
 - **Push/fold play page.** A hand the bot folds before Ian acts is dealt past. Its 0.5 bb stays in the result, and
   a line counts the skipped hands. The grade box is green or red too.
+
+Second pass, same day, on Ian's feedback ("clean and simple, just the important information"). The numbered
+action boxes and the red Gate Z warning above them confused him. Also **decided without Ian**, still no gate:
+- Buttons show only the action, with no number or colour stripe. Keys 1 to 9 still work, and the footer says so.
+  Ian's button turns green, amber or red; the best one gets a green outline and a tick. The felt keeps no colour.
+- A plain prompt replaces the spot line: "Two players limped.", "The CO raised to 3 bb.", "Heads-up, 10 bb
+  deep. Jam or fold?", or the postflop node's sentence. The engine's spot line moves to "More detail".
+- The result shows the verdict, one line on what was best and what it cost, the lesson card's title and summary
+  as the why, and the chart. The EVs, the engine's why lines, the standard line, the band, the assumed ranges,
+  the type cards and the Gate Z note sit in a closed "More detail" box.
+- The session line replaces the stat boxes: hands, % right and bb lost.

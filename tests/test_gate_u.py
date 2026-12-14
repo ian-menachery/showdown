@@ -92,12 +92,15 @@ def test_seats_carry_their_chips_and_stacks(strategy, tmp_path) -> None:
     assert len(limpers) == 2 and all(bets[x] == 1.0 for x in limpers)
     assert bets["SB"] == 0.5 and bets["BB"] == 1.0 and sum(bets.values()) + 6 * 0.5 == v["pot"]
     assert all(x["stack"] == 100.0 - x["bet"] for x in v["seats"])
+    assert v["prompt"] == "Two players limped."
     v = _session(strategy, tmp_path, families=("open",), seed=2).new_hand()
     opener = next(x for x in v["seats"] if x["role"] == "opener")
     assert opener["bet"] in S.SIXMAX.open_sizes
+    assert v["prompt"] == f"The {opener['seat']} raised to {opener['bet']:g} bb."
     v = _session(strategy, tmp_path, families=("pushfold",), seat="BB", seed=3).new_hand()
     sb = next(x for x in v["seats"] if x["seat"] == "SB")
     assert sb["stack"] == 0.0 and sb["bet"] + 1.0 == v["pot"]  # the SB jammed
+    assert v["prompt"] == f"The small blind went all-in for {sb['bet']:g} bb. Call or fold?"
 
 
 def test_chart_kinds() -> None:
