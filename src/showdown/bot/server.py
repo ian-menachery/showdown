@@ -35,6 +35,10 @@ MAX_SESSIONS = 200
 """Oldest sessions are dropped past this, so memory stays bounded."""
 CHART_TIMEOUT = 60.0
 """Seconds to wait for a drill's range chart (a six-max one takes about 6 s)."""
+MIXED = ("sixmax", "pushfold")
+"""The trainer's Mixed: facing an open is left out until a plain chart grades it (DECISIONS 79)."""
+GATED_MIXED = ("sixmax", "open", "pushfold")
+"""Gate U was scored with all three families in Mixed."""
 REVIEW_MAX_BODY = 20_000_000
 """The Review tab posts a whole hand-history file (DECISIONS 63)."""
 
@@ -105,7 +109,7 @@ class App:
     def _sixmax_session(self, body: dict, family: str | None, seed: object) -> SixmaxSession:
         return SixmaxSession(
             self.pushfold,
-            families=(family,) if family else ("sixmax", "open", "pushfold"),
+            families=(family,) if family else MIXED,
             seat=_any(body.get("seat")),
             limpers=_any(body.get("limpers"), int),
             ante=_any(body.get("ante"), float),

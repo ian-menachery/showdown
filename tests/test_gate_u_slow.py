@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from showdown import sixmax as S
+from showdown.bot import server
 from showdown.bot.policy import LeducStrategy, PushFoldStrategy
 from showdown.bot.server import App, PlayServer
 from showdown.equity.cards import class_index
@@ -44,6 +45,7 @@ def run(tmp_path_factory) -> dict:
     mp = pytest.MonkeyPatch()
     mp.setattr(S, "OPENER_SLOPE", S.GATED_OPENER_SLOPE)  # Gate U's model (DECISIONS 64)
     mp.setitem(S.R, "threebet_ip", S.GATED_THREEBET_IP)
+    mp.setattr(server, "MIXED", server.GATED_MIXED)  # Gate U's Mixed (DECISIONS 79)
     try:
         return _run(tmp_path_factory)
     finally:

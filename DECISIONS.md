@@ -5209,3 +5209,29 @@ only after Ian answers, and it stops on the next deal. The gate run also caught 
 log's line id is its time, and two suggestions in one Windows clock tick (about 1.6 ms) shared an id, so a "You
 did" tap was merged into both. Each time is now at least 1 µs after the last one the process wrote. Both fixes
 had a failing test first.
+
+### 79. Facing an open leaves the trainer's Mixed; a plain chart will grade it (2026-12-13)
+
+**What Ian saw:** SB with Q6o, a TAG CO opens to 2.5 bb, ante 0.5. The engine's best play is a 3-bet (+2.39 bb
+against folding's 0). Its range chart 3-bets all 169 hands and jams AA to TT and AKs. He'd "rather use
+heuristics than a trainer like this".
+
+**Why the engine does it** (reproduced at 20,000 samples):
+- The opener is a fixed set of shares. Against any 3-bet, the TAG CO folds 58%, calls 29% and 4-bets 13%,
+  whatever the hero holds and however often he 3-bets.
+- With the ante the pot is 7 bb, so a 3-bet to 7.5 risks 7 to win 7 and needs only 50% folds. Fold equity
+  alone pays: 72o earns +2.30.
+- With no ante it still 3-bets all 169 hands against a TAG, and 162 against a Nit. A called 3-bet realises 75%
+  of any hand's equity out of position, too much for trash and too little for AA. The same flat R makes the
+  jam beat the 3-bet for AA to TT.
+- Gates Z and Z2 found this on 2026-11-27, and Ian chose a documented limit then: "read a close 3-bet with a
+  weak hand as a fold". This spot isn't close, so that note doesn't help.
+
+**Ian's picks (2026-12-13), all three he ticked:**
+1. **Out of Mixed now.** The page's Mixed (`server.MIXED`) deals unopened, limped and push/fold drills only.
+   "Facing a raise" can still be picked on its own. Gate U's slow test pins the old Mixed (`GATED_MIXED`).
+2. **A plain chart grades facing an open.** Our own 3-bet, call and fold ranges by seat: tighter against Nits,
+   more value 3-bets against loose openers. Grades are right or wrong, with no bb lost for this family. Its
+   rules and gate are registered in the next entry before any chart code.
+3. **An audit of the other drills.** For every unopened and limped spot, it counts how many classes get each
+   best kind. It is reported and changes nothing.

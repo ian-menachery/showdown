@@ -216,3 +216,12 @@ def test_the_routes(server) -> None:
     assert error.value.code == 400
     with pytest.raises(urllib.error.HTTPError):
         _post(server, "/api/session", {"game": "trainer", "limpers": "many"})
+
+
+def test_mixed_leaves_out_facing_an_open(strategy, tmp_path) -> None:
+    """DECISIONS 79: the engine 3-bets every hand facing an open, so Mixed skips it; it can
+    still be picked on its own."""
+    app = App(strategy, LeducStrategy.load(), log_dir=tmp_path)
+    mixed = app.sessions[app.create({"game": "trainer", "seed": 1})["session"]]
+    alone = app.sessions[app.create({"game": "trainer", "family": "open", "seed": 1})["session"]]
+    assert mixed.families == ("sixmax", "pushfold") and alone.families == ("open",)
