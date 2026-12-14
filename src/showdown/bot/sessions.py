@@ -22,6 +22,7 @@ import numpy as np
 from showdown import clubwpt, lessons
 from showdown import sixmax as S
 from showdown import sixmax_drill as D
+from showdown import vs_open_chart as V
 from showdown.bot.policy import Grade, LeducStrategy, PushFoldStrategy, act
 from showdown.engine.pokerkit_adapter import HandResult, PushFoldHand, deal_cards
 from showdown.equity.cards import (
@@ -326,6 +327,10 @@ GATE_Z_NOTE = (
     "Facing an open, the engine still leans towards 3-betting (Gate Z and Gate Z2 FAIL, bar 3): "
     "trust folds, calls and value 3-bets; read a close 3-bet with a weak hand as a fold."
 )
+OPEN_GRADING = "chart"
+"""Six-max drills facing an open: graded by the plain chart (DECISIONS 80) or the "engine"."""
+GATED_OPEN_GRADING = "engine"
+"""Gate U was scored on the engine's grades facing an open."""
 CHART_KINDS = ("fold", "call", "raise", "allin")
 _CHARTS = ThreadPoolExecutor(max_workers=1, thread_name_prefix="chart")
 """Range charts build here while a drill is open: a six-max chart takes about 6 s."""
@@ -342,6 +347,12 @@ def chart_kind(action: str) -> str:
     if " to " in a or a.startswith(("bet", "raise")):
         return "raise"
     return "call"
+
+
+def _chart_folds(spot: S.OpenSpot, kind: str, cls: int) -> bool:
+    """The deal's fold rule for chart-graded drills: like a clear fold, a chart fold is shown
+    one time in five."""
+    return V.play(spot.seat, spot.opener.seat, kind, cls) == "fold"
 
 
 def _chart(hero: str, mixes: dict[str, dict[str, float]], label=str) -> dict:
@@ -489,7 +500,7 @@ class SixmaxSession:
             drill = self.trainer.next()
             current = _Drill(family, drill.combo, drill.spot, drill)
         elif family == "open":
-            drill = self.trainer.next_open()
+            drill = self.trainer.next_open(_chart_folds if self._by_chart(family) else None)
             current = _Drill(family, drill.combo, drill.spot, drill)
         else:
             depth = int(self.rng.integers(PUSHFOLD_DEPTHS[0], PUSHFOLD_DEPTHS[1] + 1))
@@ -506,10 +517,23 @@ class SixmaxSession:
         self.drills += 1
         return self.view()
 
+    def _by_chart(self, family: str) -> bool:
+        """Six-max drills facing an open are graded by the plain chart (DECISIONS 80)."""
+        return family == "open" and self.pool is None and OPEN_GRADING == "chart"
+
     def _chart(self, c: _Drill, epoch: int) -> dict:
-        """Each class's best action in the drill's spot: the engine's for six-max, the typed
-        push/fold spot's for push/fold. Either way the drill's own class matches its grade. It
-        stops once the next drill is dealt, so it never slows a deal."""
+        """Each class's best action in the drill's spot: the plain chart's facing an open, the
+        engine's for other six-max drills, the typed push/fold spot's for push/fold. Either way
+        the drill's own class matches its grade. It stops once the next drill is dealt, so it
+        never slows a deal."""
+        if self._by_chart(c.family):
+            spot, kind = c.spot, c.drill.opener_type
+            mixes = {
+                name: {V.best_action(spot.seat, spot.opener.seat, kind, i, spot.size): 1.0}
+                for i, name in enumerate(CLASS_NAMES)
+            }
+            out = _chart(CLASS_NAMES[class_of(c.combo)], mixes)
+            return out | {"note": "The chart for this spot. Yours is outlined; hover for the play."}
         if c.family == "pushfold":
             t, p = c.spot, self.pushfold
             kind = self.types[c.villain]
@@ -557,7 +581,36 @@ class SixmaxSession:
         c.chart = _CHARTS.submit(self._chart, c, self._epoch)
         return self.view()
 
+    def _grade_chart(self, c: _Drill, action: str, cls: int) -> dict:
+        """DECISIONS 80: the plain chart's grade, with no EVs and no bb lost."""
+        spot, kind = c.spot, c.drill.opener_type
+        hero, opener = spot.seat, spot.opener.seat
+        best = V.best_action(hero, opener, kind, cls, spot.size)
+        std = V.best_action(hero, opener, "standard", cls, spot.size)
+        group = V.GROUP_TEXT[V.group_of(hero, opener, cls)]
+        hand = CLASS_NAMES[cls]
+        verb = {"fold": "folds", "call": "calls"}.get(best, best.replace("3-bet", "3-bets"))
+        lesson = lessons.lesson_for(c.family, hero, 0, S.kind(action), S.kind(best))
+        return {
+            "label": V.grade(hero, opener, kind, cls, action),
+            "lost": 0.0,
+            "pct": 0.0,
+            "best": best,
+            "tier": "chart",
+            "ev": [],
+            "why": [
+                f"The chart {verb}: {hand} is {group} for the {hero} against a {opener} open.",
+                f"Against {self.types[kind].name}: {V.PLAY_TEXT[kind]}.",
+            ],
+            "standard": f"Against a standard opener the chart would {std}.",
+            "band": [],
+            "lesson": lessons.card(lesson),
+            "chart": True,
+        }
+
     def _grade_sixmax(self, c: _Drill, action: str, cls: int) -> dict:
+        if self._by_chart(c.family):
+            return self._grade_chart(c, action, cls)
         a, spot, d = c.drill.answer, c.spot, c.drill
         g = S.grade(a, action, spot.pot)
         if c.family == "open":
@@ -751,7 +804,8 @@ class SixmaxSession:
                 lines = S.describe_open(
                     spot, drill.profile, hand, self.types[drill.opener_type].name
                 )
-                view["note"] = GATE_Z_NOTE
+                if not self._by_chart(c.family):
+                    view["note"] = GATE_Z_NOTE
                 view["prompt"] = f"The {spot.opener.seat} raised to {spot.size:g} {spot.fmt.unit}."
             else:
                 lines = S.describe_spot(spot, drill.profile, hand)

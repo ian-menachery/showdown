@@ -10,6 +10,8 @@ import pytest
 
 from showdown import lessons
 from showdown import sixmax as S
+from showdown import vs_open_chart as V
+from showdown.bot import sessions
 from showdown.bot.policy import LeducStrategy, PushFoldStrategy
 from showdown.bot.server import App, PlayServer
 from showdown.bot.sessions import CHART_KINDS, PlayError, SixmaxSession, chart_kind
@@ -45,7 +47,8 @@ def test_missed_drills_come_back(strategy, tmp_path) -> None:
 
 
 @pytest.mark.parametrize("family", ["sixmax", "open", "pushfold"])
-def test_each_family_deals_grades_and_logs(strategy, tmp_path, family) -> None:
+def test_each_family_deals_grades_and_logs(strategy, tmp_path, family, monkeypatch) -> None:
+    monkeypatch.setattr(sessions, "OPEN_GRADING", sessions.GATED_OPEN_GRADING)  # Gate U's engine
     s = _session(strategy, tmp_path, families=(family,), seed=4)
     for _ in range(2):
         v = s.new_hand()
@@ -83,6 +86,26 @@ def test_the_range_chart_agrees_with_the_grade(strategy, tmp_path, family) -> No
     assert mine["text"] == r["best"] and mine["mix"] == [[chart_kind(r["best"]), 1.0]]
     kinds = {c["mix"][0][0] for c in chart["cells"]}
     assert kinds <= set(CHART_KINDS) and all(len(c["mix"]) == 1 for c in chart["cells"])
+
+
+def test_facing_an_open_is_graded_by_the_plain_chart(strategy, tmp_path) -> None:
+    """DECISIONS 80: the chart's grade and play, no EVs or bb lost, and its own range grid."""
+    s = _session(strategy, tmp_path, families=("open",), seed=4)
+    for _ in range(3):
+        v = s.new_hand()
+        assert "note" not in v
+        spot, kind = s._current.spot, s._current.drill.opener_type
+        cls = CLASS_NAMES.index(v["hand"])
+        action = v["actions"][2]["action"]  # the smaller 3-bet
+        r = s.act(action)["result"]
+        assert r["chart"] and r["label"] == V.grade(spot.seat, spot.opener.seat, kind, cls, action)
+        assert r["best"] == V.best_action(spot.seat, spot.opener.seat, kind, cls, spot.size)
+        assert (r["lost"], r["pct"], r["ev"]) == (0.0, 0.0, []) and len(r["why"]) == 2
+        cells = s.chart().result(timeout=10)["cells"]
+        assert [c["text"] for c in cells] == [
+            V.best_action(spot.seat, spot.opener.seat, kind, i, spot.size) for i in range(169)
+        ]
+    assert s.summary()["bb_lost"] == 0.0
 
 
 def test_the_chart_waits_for_the_answer_and_stops_when_you_move_on(strategy, tmp_path) -> None:
@@ -218,10 +241,9 @@ def test_the_routes(server) -> None:
         _post(server, "/api/session", {"game": "trainer", "limpers": "many"})
 
 
-def test_mixed_leaves_out_facing_an_open(strategy, tmp_path) -> None:
-    """DECISIONS 79: the engine 3-bets every hand facing an open, so Mixed skips it; it can
-    still be picked on its own."""
+def test_mixed_deals_every_family(strategy, tmp_path) -> None:
+    """Facing an open left Mixed (DECISIONS 79) and came back chart-graded (DECISIONS 80)."""
     app = App(strategy, LeducStrategy.load(), log_dir=tmp_path)
     mixed = app.sessions[app.create({"game": "trainer", "seed": 1})["session"]]
     alone = app.sessions[app.create({"game": "trainer", "family": "open", "seed": 1})["session"]]
-    assert mixed.families == ("sixmax", "pushfold") and alone.families == ("open",)
+    assert mixed.families == ("sixmax", "open", "pushfold") and alone.families == ("open",)

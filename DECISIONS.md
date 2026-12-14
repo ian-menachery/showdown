@@ -5306,3 +5306,6 @@ shares by type.
 - tuning the chart to PokerStrategy;
 - ante- or size-specific charts;
 - changing the engine or any other family's grade.
+
+**Result (2026-12-13): Gate H PASS** (GATES.md). Bar 3 agrees on 94.1% of 1,176 classes. Facing an open is
+back in Mixed, graded by the chart (`server.MIXED`).

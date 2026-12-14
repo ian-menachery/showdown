@@ -382,7 +382,8 @@ function renderChart(c) {
     s.style.setProperty("--sw", `var(--k-${k})`);
     s.textContent = KIND_NAMES[k];
     return s; }));
-  $("chart-note").textContent = "Every hand's best play here. Yours is outlined; hover for details.";
+  $("chart-note").textContent =
+    c.note || "Every hand's best play here. Yours is outlined; hover for details.";
 }
 
 function renderResult(v, r) {
@@ -391,7 +392,8 @@ function renderResult(v, r) {
   $("label").textContent = `${ICON[tone]} ${r.label}`;
   const name = (a) => (v.actions.find((x) => x.action === a) || { label: a }).label;
   const best = name(r.best), mine = chosen ? name(chosen) : "";
-  $("lost").textContent = r.freq !== undefined
+  $("lost").textContent = r.chart ? r.why.join(" ")  // the plain chart (DECISIONS 80)
+    : r.freq !== undefined
     ? (chosen === r.best ? "The solver's main play here."
        : `The solver mostly plays ${best}. It plays ${mine} ${r.freq}% of the time.`)
     : r.lost > 1e-9 ? `${cap(best)} was best. You gave up ${r.lost.toFixed(2)} ${v.unit || "bb"}.`
@@ -412,7 +414,8 @@ function renderResult(v, r) {
     }
     body.appendChild(tr);
   }
-  $("why").replaceChildren(...r.why.map((line) => {
+  body.closest("table").classList.toggle("hidden", !r.ev.length);
+  $("why").replaceChildren(...(r.chart ? [] : r.why).map((line) => {
     const li = document.createElement("li"); li.textContent = line; return li; }));
   $("standard").textContent = r.standard;
   $("band").textContent = r.band.join("\n");

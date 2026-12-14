@@ -177,8 +177,9 @@ class Trainer:
             profile = self.compose(lt, tt)
         return self._hand(spot, profile, lt, tt)
 
-    def next_open(self) -> Drill:
-        """A drill facing one open raise (DECISIONS 61): needs `types`."""
+    def next_open(self, folds: Callable[[S.OpenSpot, str, int], bool] | None = None) -> Drill:
+        """A drill facing one open raise (DECISIONS 61): needs `types`. `folds(spot, opener type,
+        class)` replaces the engine's clear fold in the deal's rule (DECISIONS 80)."""
         hero, seat = self.pairs[self.rng.integers(len(self.pairs))]
         size = self.fmt.open_sizes[self.rng.integers(len(self.fmt.open_sizes))]
         ante, stack = self._ante(), self._stack()
@@ -186,15 +187,18 @@ class Trainer:
         tt = self._draw_type(self.table_type, "table")
         spot = S.OpenSpot(hero, self.opener(seat, ot), size, ante, fmt=self.fmt, stack=stack)
         limpers = "standard" if self.pool is None else self.pool.default["limpers"]
-        return self._hand(spot, self.compose(limpers, tt), None, tt, ot)
+        return self._hand(spot, self.compose(limpers, tt), None, tt, ot, folds)
 
-    def _hand(self, spot, profile, lt, tt, ot=None) -> Drill:
+    def _hand(self, spot, profile, lt, tt, ot=None, folds=None) -> Drill:
         table = S.outcome_table(self._deal(spot, profile))
         while True:
             combo = ALL_COMBOS[self.rng.integers(len(ALL_COMBOS))]
             d = self._deal(spot, profile)
             a = S.evaluate(d, class_of(combo), table)
-            clear_fold = a.best == "fold" and a.tier == "clear"
+            if folds:
+                clear_fold = folds(spot, ot, class_of(combo))
+            else:
+                clear_fold = a.best == "fold" and a.tier == "clear"
             if not clear_fold or self.rng.random() < SHOW_CLEAR_FOLD:
                 self.last = Drill(spot, combo, a, d.profile, d, table, lt, tt, ot, profile)
                 return self.last

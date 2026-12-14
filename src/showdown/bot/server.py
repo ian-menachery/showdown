@@ -35,10 +35,9 @@ MAX_SESSIONS = 200
 """Oldest sessions are dropped past this, so memory stays bounded."""
 CHART_TIMEOUT = 60.0
 """Seconds to wait for a drill's range chart (a six-max one takes about 6 s)."""
-MIXED = ("sixmax", "pushfold")
-"""The trainer's Mixed: facing an open is left out until a plain chart grades it (DECISIONS 79)."""
-GATED_MIXED = ("sixmax", "open", "pushfold")
-"""Gate U was scored with all three families in Mixed."""
+MIXED = ("sixmax", "open", "pushfold")
+"""The trainer's Mixed. Facing an open left it on 2026-12-13 (DECISIONS 79) and came back, graded
+by the plain chart, once Gate H passed (DECISIONS 80)."""
 REVIEW_MAX_BODY = 20_000_000
 """The Review tab posts a whole hand-history file (DECISIONS 63)."""
 

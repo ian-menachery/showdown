@@ -2035,3 +2035,32 @@ reproduced on a named hand and fixed (third amendment). No bar changed.
 ```
 .venv\Scripts\python -m pytest tests/test_gate_t2_slow.py tests/test_gate_t2.py tests/test_gate_t.py -m "slow or not slow" -s
 ```
+
+## Gate H: the facing-an-open chart: PASS (2026-12-13)
+
+Evidence:
+- `tests/test_gate_h.py` (fast suite): bars 1 and 2, and the grade and size;
+- `tests/test_gate_h_slow.py` (`-m slow`, needs `data/external/pokerstrategy/`): bar 3 and the reported
+  shares.
+
+**History:** registered in DECISIONS 80 at aeb43c7. The chart was written after that commit and before
+PokerStrategy's vs-open lists were opened in this work. Each bar was scored once, and nothing changed after.
+
+**Results:**
+1. **Whole and disjoint:** all 15 pairs and 7 types give every class one of fold, call and 3-bet; the five
+   groups of each pair are disjoint. PASS.
+2. **Directions:** for every pair, what continues or 3-bets against a Nit does so against a LAG and a maniac.
+   Continue ranges only widen as the opener moves later. The widest 3-bet range is BB vs SB against a LAG, at
+   15% of combos (bar 20%). PASS.
+3. **PokerStrategy:** 1,176 classes compared; continue vs fold agreement 94.1% (bar 85%); three-way 90.3%.
+   Per spot: BTN vs UTG 156/166, BTN vs HJ 159/168, BTN vs CO 152/168, SB vs UTG 165/169, SB vs HJ 160/169,
+   SB vs CO 158/168, SB vs BTN 157/168. Most misses are suited connectors PokerStrategy 3-bets as bluffs where
+   the chart folds, and suited aces the chart 3-bets as bluffs where PokerStrategy folds. PASS.
+
+**Reported:** 3-bet / call shares (% of combos) against a standard opener run from 3/6 (IP vs UTG) to 12/37
+(BB vs SB). Against a Nit, every pair 3-bets 3% (QQ+ and AK).
+
+**Rerun** (seconds):
+```
+.venv\Scripts\python -m pytest tests/test_gate_h.py tests/test_gate_h_slow.py -m "slow or not slow" -s
+```
