@@ -5309,3 +5309,66 @@ shares by type.
 
 **Result (2026-12-13): Gate H PASS** (GATES.md). Bar 3 agrees on 94.1% of 1,176 classes. Facing an open is
 back in Mixed, graded by the chart (`server.MIXED`).
+
+### 81. Unopened drills get an opening chart, and engine grades treat near-ties as ties; Gate O pre-registered (2026-12-13)
+
+**What the audit found** (DECISIONS 79, pick 3), with the standard limpers and seed 0 at 10,000 samples:
+- Unopened with a Nit or weak-tight table behind, every seat opens all 169 classes (BTN 158 against
+  weak-tight). The SB opens all 169 against a TAG table.
+- Ian asked why UTG opens 72o into Nits who won't fold their good hands. The players behind do keep them:
+  HJ, CO and BTN continue with 77+, ATs+ and AJo+ (7%), the SB with 6% and the BB with 13%. Five of them all
+  fold 56.5% of the time, so the 2.5 bb open makes +0.06 bb. That is a near-tie (tier "close"), but the grid
+  paints it like AA.
+- The Nit defence is a modern chart times a 2009 group's ratios, and it never adapts. The model has no rake.
+
+**Ian's picks (2026-12-13):**
+1. A plain opening chart for unopened drills.
+2. Near-ties shown and graded as ties in the drills the engine still grades.
+
+He did not pick a chart for limped pots.
+
+**The opening chart** (`showdown/open_chart.py`), **decided without Ian**, reversible. Our own 100 bb ranges for
+UTG, HJ, CO, BTN and SB (the SB raises or folds). Each seat has three disjoint groups, strongest first:
+- **core** opens against every table;
+- **wide** opens against standard, TAG, Nit and weak-tight tables;
+- **steal** opens only against Nit and weak-tight tables;
+- everything else folds.
+
+A limp is never the chart's play.
+
+**The size:** 2.5 bb, and 3 from the SB.
+
+**The grade:**
+- **Best:** the kind (fold or open) is the chart's. Any open size counts.
+- **Inaccuracy:** a limp where the chart opens.
+- **Wrong:** anything else.
+
+There is no bb lost, as in DECISIONS 80. The chart ignores the ante.
+
+The page grades six-max unopened drills by it (`sessions.UNOPENED_GRADING`). The CLI drill, Review and ClubWPT
+keep the engine, and Gate U's tests pin it.
+
+PokerStrategy's open widths (UTG 13%, MP 17%, CO 32%, BU 62%, SB 31%) were already in DECISIONS 53. Their
+lists were not opened before the chart was written.
+
+**Gate O,** recorded before the chart. It passes when bars 1 to 3 pass.
+1. **Whole and disjoint:** for 5 seats and 7 table types, every class opens or folds. Each seat's groups
+   parse and do not overlap.
+2. **Directions:**
+   - For each seat: the opens against a loose table (LAG, maniac, station) ⊆ against standard ⊆ against a
+     Nit or weak-tight table.
+   - For each type: UTG ⊆ HJ ⊆ CO ⊆ BTN.
+   - No seat and type opens more than 60% of combos.
+3. **PokerStrategy:** Gate M bar 3's five lists and rule (raise vs not), against the standard table. At least
+   85% of the 845 classes must agree, pooled as in Gate H. It is scored once, with no change to the chart after.
+
+**Reported, not gated:** each seat's agreement, and each seat's open share by table type.
+
+**Near-ties** (Ian's pick 2), for the six-max drills the engine still grades (limped pots), decided without
+Ian:
+- An answer within 0.10 bb of the best (`sessions.TIE_BB`) grades at least Correct.
+- The grid splits a cell evenly among every action within 0.10 bb of the best.
+- Gate U's tests pin 0 (`GATED_TIE_BB`).
+- This is not a model change, so there is no gate.
+
+**Rules out:** a limped-pot chart; tuning either chart to PokerStrategy; changing the engine.
