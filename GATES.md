@@ -2064,3 +2064,30 @@ PokerStrategy's vs-open lists were opened in this work. Each bar was scored once
 ```
 .venv\Scripts\python -m pytest tests/test_gate_h.py tests/test_gate_h_slow.py -m "slow or not slow" -s
 ```
+
+## Gate O: the opening chart: PASS (2026-12-13)
+
+Evidence:
+- `tests/test_gate_o.py` (fast suite): bars 1 and 2, and the grade and size;
+- `tests/test_gate_o_slow.py` (`-m slow`, needs `data/external/pokerstrategy/`): bar 3 and the reported
+  shares.
+
+**History:** registered in DECISIONS 81 at e97f68a, before the chart was written. PokerStrategy's open widths
+were already known from DECISIONS 53; their lists were not opened first. Each bar was scored once, and nothing
+changed after.
+
+**Results:**
+1. **Whole and disjoint:** 5 seats and 7 table types; every class opens or folds, and the groups don't overlap.
+   PASS.
+2. **Directions:** loose-table opens ⊆ standard ⊆ Nit and weak-tight, at every seat, and UTG ⊆ HJ ⊆ CO ⊆ BTN
+   for every type. The widest is BTN into a Nit table, at 52% of combos (bar 60%). PASS.
+3. **PokerStrategy:** 845 classes; agreement 87.9% (bar 85%). Per seat: UTG 162, HJ 158, CO 151, BTN 131 and
+   SB 141, each of 169. Their BTN opens 62% to our 41%. Our SB raises more offsuit aces and small pairs. PASS.
+
+**Reported:** open share against a standard table: UTG 12%, HJ 16%, CO 22%, BTN 41%, SB 35%. Into a Nit table
+it is 20, 22, 29, 52 and 45; into a loose table, 5, 6, 10, 21 and 20.
+
+**Rerun** (seconds):
+```
+.venv\Scripts\python -m pytest tests/test_gate_o.py tests/test_gate_o_slow.py -m "slow or not slow" -s
+```

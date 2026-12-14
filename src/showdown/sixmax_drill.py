@@ -167,7 +167,8 @@ class Trainer:
             return self.stack or self.fmt.stacks[0]
         return float(self.fmt.stacks[self.rng.integers(len(self.fmt.stacks))])
 
-    def next(self) -> Drill:
+    def next(self, folds: Callable | None = None) -> Drill:
+        """An unopened or limped drill; `folds` as in `next_open`, with the table's type."""
         seat, k = self.shapes[self.rng.integers(len(self.shapes))]
         spot = S.Spot(seat, k, self._ante(), fmt=self.fmt, stack=self._stack())
         profile, lt, tt = self.profile, None, None
@@ -175,11 +176,12 @@ class Trainer:
             lt = self._draw_type(self.limpers_type, "limpers")
             tt = self._draw_type(self.table_type, "table")
             profile = self.compose(lt, tt)
-        return self._hand(spot, profile, lt, tt)
+        return self._hand(spot, profile, lt, tt, folds=folds)
 
-    def next_open(self, folds: Callable[[S.OpenSpot, str, int], bool] | None = None) -> Drill:
+    def next_open(self, folds: Callable | None = None) -> Drill:
         """A drill facing one open raise (DECISIONS 61): needs `types`. `folds(spot, opener type,
-        class)` replaces the engine's clear fold in the deal's rule (DECISIONS 80)."""
+        class)` replaces the engine's clear fold in the deal's rule when it returns a bool
+        (DECISIONS 80, 81)."""
         hero, seat = self.pairs[self.rng.integers(len(self.pairs))]
         size = self.fmt.open_sizes[self.rng.integers(len(self.fmt.open_sizes))]
         ante, stack = self._ante(), self._stack()
@@ -195,9 +197,8 @@ class Trainer:
             combo = ALL_COMBOS[self.rng.integers(len(ALL_COMBOS))]
             d = self._deal(spot, profile)
             a = S.evaluate(d, class_of(combo), table)
-            if folds:
-                clear_fold = folds(spot, ot, class_of(combo))
-            else:
+            clear_fold = folds(spot, ot or tt, class_of(combo)) if folds else None
+            if clear_fold is None:
                 clear_fold = a.best == "fold" and a.tier == "clear"
             if not clear_fold or self.rng.random() < SHOW_CLEAR_FOLD:
                 self.last = Drill(spot, combo, a, d.profile, d, table, lt, tt, ot, profile)

@@ -9,6 +9,7 @@ import urllib.request
 import pytest
 
 from showdown import lessons
+from showdown import open_chart as O
 from showdown import sixmax as S
 from showdown import vs_open_chart as V
 from showdown.bot import sessions
@@ -25,6 +26,13 @@ def strategy() -> PushFoldStrategy:
 
 def _session(strategy, tmp_path, **kw) -> SixmaxSession:
     return SixmaxSession(strategy, samples=1_500, log_dir=tmp_path, **kw)
+
+
+def _gate_u_engine(monkeypatch) -> None:
+    """Gate U's grades: the engine everywhere, no near-ties (DECISIONS 80, 81)."""
+    monkeypatch.setattr(sessions, "OPEN_GRADING", sessions.GATED_OPEN_GRADING)
+    monkeypatch.setattr(sessions, "UNOPENED_GRADING", sessions.GATED_UNOPENED_GRADING)
+    monkeypatch.setattr(sessions, "TIE_BB", sessions.GATED_TIE_BB)
 
 
 def test_missed_drills_come_back(strategy, tmp_path) -> None:
@@ -48,7 +56,7 @@ def test_missed_drills_come_back(strategy, tmp_path) -> None:
 
 @pytest.mark.parametrize("family", ["sixmax", "open", "pushfold"])
 def test_each_family_deals_grades_and_logs(strategy, tmp_path, family, monkeypatch) -> None:
-    monkeypatch.setattr(sessions, "OPEN_GRADING", sessions.GATED_OPEN_GRADING)  # Gate U's engine
+    _gate_u_engine(monkeypatch)
     s = _session(strategy, tmp_path, families=(family,), seed=4)
     for _ in range(2):
         v = s.new_hand()
@@ -74,7 +82,8 @@ def test_each_family_deals_grades_and_logs(strategy, tmp_path, family, monkeypat
 
 
 @pytest.mark.parametrize("family", ["sixmax", "open", "pushfold"])
-def test_the_range_chart_agrees_with_the_grade(strategy, tmp_path, family) -> None:
+def test_the_range_chart_agrees_with_the_grade(strategy, tmp_path, family, monkeypatch) -> None:
+    monkeypatch.setattr(sessions, "TIE_BB", 0.0)  # one action per cell
     s = _session(strategy, tmp_path, families=(family,), seed=6)
     v = s.new_hand()
     with pytest.raises(PlayError, match="answer"):
@@ -106,6 +115,35 @@ def test_facing_an_open_is_graded_by_the_plain_chart(strategy, tmp_path) -> None
             V.best_action(spot.seat, spot.opener.seat, kind, i, spot.size) for i in range(169)
         ]
     assert s.summary()["bb_lost"] == 0.0
+
+
+def test_unopened_drills_are_graded_by_the_opening_chart(strategy, tmp_path) -> None:
+    """DECISIONS 81: the opening chart's grade and play, and its own range grid."""
+    s = _session(strategy, tmp_path, families=("sixmax",), limpers=0, seed=4)
+    for _ in range(3):
+        v = s.new_hand()
+        spot, table = s._current.spot, s._current.drill.table_type
+        cls = CLASS_NAMES.index(v["hand"])
+        action = v["actions"][-1]["action"]  # the biggest open
+        r = s.act(action)["result"]
+        assert r["chart"] and r["label"] == O.grade(spot.seat, table, cls, action)
+        assert r["best"] == O.best_action(spot.seat, table, cls, spot.sizes) and r["ev"] == []
+        cells = s.chart().result(timeout=10)["cells"]
+        assert [c["text"] for c in cells] == [
+            O.best_action(spot.seat, table, i, spot.sizes) for i in range(169)
+        ]
+
+
+def test_near_ties_grade_correct_and_share_a_cell(strategy, tmp_path, monkeypatch) -> None:
+    """DECISIONS 81: with every action inside TIE_BB, any answer in a limped pot grades at least
+    Correct, and every cell lists them all."""
+    monkeypatch.setattr(sessions, "TIE_BB", 1e9)
+    s = _session(strategy, tmp_path, families=("sixmax",), seat="BTN", limpers=1, seed=2)
+    v = s.new_hand()
+    r = s.act(v["actions"][0]["action"])["result"]
+    assert r["label"] in ("Best", "Correct") and r["ev"]
+    cells = s.chart().result(timeout=120)["cells"]
+    assert all(c["text"].startswith("Close: ") for c in cells)
 
 
 def test_the_chart_waits_for_the_answer_and_stops_when_you_move_on(strategy, tmp_path) -> None:

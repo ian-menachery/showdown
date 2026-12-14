@@ -5372,3 +5372,6 @@ Ian:
 - This is not a model change, so there is no gate.
 
 **Rules out:** a limped-pot chart; tuning either chart to PokerStrategy; changing the engine.
+
+**Result (2026-12-13): Gate O PASS** (GATES.md). Bar 3 agrees on 87.9% of 845 classes. UTG into a Nit table now
+opens 20% of hands, and never 72o.

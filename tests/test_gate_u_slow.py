@@ -45,7 +45,9 @@ def run(tmp_path_factory) -> dict:
     mp = pytest.MonkeyPatch()
     mp.setattr(S, "OPENER_SLOPE", S.GATED_OPENER_SLOPE)  # Gate U's model (DECISIONS 64)
     mp.setitem(S.R, "threebet_ip", S.GATED_THREEBET_IP)
-    mp.setattr(sessions, "OPEN_GRADING", sessions.GATED_OPEN_GRADING)  # DECISIONS 80
+    mp.setattr(sessions, "OPEN_GRADING", sessions.GATED_OPEN_GRADING)  # DECISIONS 80, 81
+    mp.setattr(sessions, "UNOPENED_GRADING", sessions.GATED_UNOPENED_GRADING)
+    mp.setattr(sessions, "TIE_BB", sessions.GATED_TIE_BB)
     try:
         return _run(tmp_path_factory)
     finally:
