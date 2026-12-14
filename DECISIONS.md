@@ -5202,3 +5202,10 @@ action boxes and the red Gate Z warning above them confused him. Also **decided 
   as the why, and the chart. The EVs, the engine's why lines, the standard line, the band, the assumed ranges,
   the type cards and the Gate Z note sit in a closed "More detail" box.
 - The session line replaces the stat boxes: hands, % right and bb lost.
+
+Gate fix, same day. Building charts in the background from the deal pushed the ClubWPT drill timing test over its
+3 s bar (3.16 s), because stale charts were still running while the next drills were dealt. Now a chart starts
+only after Ian answers, and it stops on the next deal. The gate run also caught a DECISIONS 74 bug: the advice
+log's line id is its time, and two suggestions in one Windows clock tick (about 1.6 ms) shared an id, so a "You
+did" tap was merged into both. Each time is now at least 1 µs after the last one the process wrote. Both fixes
+had a failing test first.

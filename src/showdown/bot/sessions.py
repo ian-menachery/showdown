@@ -378,7 +378,7 @@ class _Drill:
     repeat: bool = False
     """A drill dealt again because it was missed."""
     chart: Future | None = None
-    """The spot's range chart, building in the background (`_chart`)."""
+    """The spot's range chart, building in the background once the drill is answered."""
 
 
 REPEAT_AFTER = 3
@@ -415,6 +415,8 @@ class SixmaxSession:
     _result: dict | None = None
     _missed: list[tuple[int, _Drill]] = field(default_factory=list)
     """(drill number when due, drill) for each drill missed and not yet answered right."""
+    _epoch: int = 0
+    """Counts deals; a chart built for an earlier one stops."""
 
     def __post_init__(self) -> None:
         if self.fmt not in S.FORMATS:
@@ -475,6 +477,7 @@ class SixmaxSession:
     def new_hand(self) -> dict:
         if self._current is not None and self._result is None:
             raise PlayError("answer the current drill first")
+        self._epoch += 1  # stops the last drill's chart (`_chart`)
         start = time.perf_counter()
         if self._missed and self._missed[0][0] <= self.drills + 1:
             _, again = self._missed.pop(0)
@@ -499,22 +502,27 @@ class SixmaxSession:
             )
             current = _Drill(family, combo, spot, villain=villain)
         current.seconds = time.perf_counter() - start
-        current.chart = _CHARTS.submit(self._chart, current)
         self._current, self._result = current, None
         self.drills += 1
         return self.view()
 
-    def _chart(self, c: _Drill) -> dict:
+    def _chart(self, c: _Drill, epoch: int) -> dict:
         """Each class's best action in the drill's spot: the engine's for six-max, the typed
-        push/fold spot's for push/fold. Either way the drill's own class matches its grade."""
+        push/fold spot's for push/fold. Either way the drill's own class matches its grade. It
+        stops once the next drill is dealt, so it never slows a deal."""
         if c.family == "pushfold":
             t, p = c.spot, self.pushfold
             kind = self.types[c.villain]
-            best = [
-                typed_spot(p.solution, p.matrix, t.depth, t.hero, kind, i).best for i in range(169)
-            ]
+            answers = (
+                typed_spot(p.solution, p.matrix, t.depth, t.hero, kind, i) for i in range(169)
+            )
         else:
-            best = [a.best for a in self.trainer.chart(c.drill)]
+            answers = self.trainer.chart(c.drill)
+        best = []
+        for a in answers:
+            if self._epoch != epoch:
+                raise PlayError("moved on to the next drill")
+            best.append(a.best)
         mixes = {name: {b: 1.0} for name, b in zip(CLASS_NAMES, best, strict=True)}
         return _chart(CLASS_NAMES[class_of(c.combo)], mixes)
 
@@ -546,6 +554,7 @@ class SixmaxSession:
         self.rows.append(row)
         if result["label"] not in ("Best", "Correct") and len(self._missed) < REPEAT_QUEUE_MAX:
             self._missed.append((self.drills + REPEAT_AFTER, c))
+        c.chart = _CHARTS.submit(self._chart, c, self._epoch)
         return self.view()
 
     def _grade_sixmax(self, c: _Drill, action: str, cls: int) -> dict:
@@ -818,7 +827,6 @@ class PostflopSession:
         self._repeat = bool(self._missed and self._missed[0][0] <= self.drills + 1)
         self._current = self._missed.pop(0)[1] if self._repeat else self.trainer.next()
         self._result = None
-        self._pending = _CHARTS.submit(self._chart, self._current)
         self.drills += 1
         return self.view()
 
@@ -919,6 +927,7 @@ class PostflopSession:
         self.rows.append(row)
         if label not in ("Best", "Correct") and len(self._missed) < REPEAT_QUEUE_MAX:
             self._missed.append((self.drills + REPEAT_AFTER, c))
+        self._pending = _CHARTS.submit(self._chart, c)
         return self.view()
 
     def summary(self) -> dict:

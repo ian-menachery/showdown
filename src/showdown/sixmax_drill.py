@@ -22,7 +22,7 @@ import copy
 import json
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -139,10 +139,12 @@ class Trainer:
             self._deal(spot, profile), hand, S.outcome_table(self._deal(spot, profile))
         )
 
-    def chart(self, drill: Drill) -> list[S.Answer]:
-        """All 169 classes' answers in the drill's spot, each from a fresh copy of the deal as
-        `_hand` grades the drill, so the drill's own class matches its answer."""
-        return [S.evaluate(self._deal(drill.spot, drill.dealt), i, drill.table) for i in range(169)]
+    def chart(self, drill: Drill) -> Iterator[S.Answer]:
+        """All 169 classes' answers in the drill's spot, in class order, each from a fresh copy of
+        the deal as `_hand` grades the drill, so the drill's own class matches its answer. Lazy, so
+        a caller can stop between classes."""
+        for i in range(169):
+            yield S.evaluate(self._deal(drill.spot, drill.dealt), i, drill.table)
 
     def opener(self, seat: str, kind: str) -> S.Opener:
         return S.opener(seat, kind, profiles=self._base, types=self._types, fmt=self.fmt)

@@ -5,11 +5,13 @@ import json
 import threading
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 
 import pytest
 
 from showdown.bot.policy import LeducStrategy, PushFoldStrategy
 from showdown.bot.server import App, PlayServer
+from showdown.live import advice_log
 
 
 @pytest.fixture(scope="module")
@@ -297,3 +299,23 @@ def test_no_log_by_default(server, tmp_path) -> None:
 def test_the_log_routes_need_the_token(logged, path) -> None:
     status, _ = _api(logged[0], path, {}, token=False)
     assert status == 403
+
+
+def test_two_suggestions_in_one_clock_tick_get_their_own_times(tmp_path, monkeypatch) -> None:
+    """Windows' clock ticks about every 1.6 ms here, and a time is a suggestion's id: two logged in
+    one tick shared it, so one "You did" tap marked both."""
+    tick = datetime(2026, 12, 14, 2, 0, tzinfo=UTC)
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return tick
+
+    monkeypatch.setattr(advice_log, "datetime", Frozen)
+    log = tmp_path / "advice.jsonl"
+    a = advice_log.append(log, {}, {"action": "jam"}, None)
+    b = advice_log.append(log, {}, {"action": "fold"}, None)
+    assert a != b
+    advice_log.took(log, a, "fold")
+    newest, oldest = advice_log.read(log)
+    assert (newest["time"], newest["took"]) == (b, None) and oldest["took"] == "fold"

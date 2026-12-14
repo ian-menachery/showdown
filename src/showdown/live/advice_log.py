@@ -4,14 +4,23 @@ did. Append-only; no line is ever rewritten."""
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+import threading
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 TOOK = ("fold", "check", "call", "bet", "raise", "jam")
 
 
+_last = [datetime.min.replace(tzinfo=UTC)]
+_lock = threading.Lock()
+
+
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="microseconds")
+    """The time, which is a line's id: always after the last one this process gave, because the
+    clock can tick slower than lines come (about every 1.6 ms on Windows)."""
+    with _lock:
+        _last[0] = max(datetime.now(UTC), _last[0] + timedelta(microseconds=1))
+        return _last[0].isoformat(timespec="microseconds")
 
 
 def _write(path: Path, line: dict) -> None:

@@ -85,6 +85,19 @@ def test_the_range_chart_agrees_with_the_grade(strategy, tmp_path, family) -> No
     assert kinds <= set(CHART_KINDS) and all(len(c["mix"]) == 1 for c in chart["cells"])
 
 
+def test_the_chart_waits_for_the_answer_and_stops_when_you_move_on(strategy, tmp_path) -> None:
+    """A chart building in the background takes CPU from deals and grades (clubwpt bar f's 3 s):
+    it starts only once the drill is answered and stops when the next one is dealt."""
+    s = _session(strategy, tmp_path, families=("sixmax",), seed=6)
+    v = s.new_hand()
+    assert s._current.chart is None
+    s.act(v["actions"][0]["action"])
+    pending = s.chart()
+    s.new_hand()
+    with pytest.raises(PlayError, match="moved on"):
+        pending.result(timeout=60)
+
+
 def test_seats_carry_their_chips_and_stacks(strategy, tmp_path) -> None:
     v = _session(strategy, tmp_path, seat="BB", limpers=2, ante=0.5, seed=1).new_hand()
     bets = {x["seat"]: x["bet"] for x in v["seats"]}
