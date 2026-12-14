@@ -1,5 +1,7 @@
 # Showdown roadmap, 2026-12-07
 
+**Parked 2026-12-13 (DECISIONS 82).** Nothing below starts again unless Ian reopens Showdown.
+
 Showdown is reopened on purpose (Ian, 2026-12-07); the park in DECISIONS 65 is lifted once he ticks the
 logging item. Findings referenced by number are in [`review-2026-12-07.md`](review-2026-12-07.md).
 Hours are focused work. Nothing here starts until Ian picks.

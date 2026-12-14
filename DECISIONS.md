@@ -5375,3 +5375,18 @@ Ian:
 
 **Result (2026-12-13): Gate O PASS** (GATES.md). Bar 3 agrees on 87.9% of 845 classes. UTG into a Nit table now
 opens 20% of hands, and never 72o.
+
+### 82. Parked again (2026-12-13)
+
+Ian is putting Showdown down: the hours put in have not been worth what it returned. DECISION 66's reopening
+ends. `main` is clean and matches GitHub at b09cc1f, where `py gate.py` passed.
+
+- **Left as is:** charts grade unopened and facing-an-open drills (DECISIONS 80, 81); the engine grades limped
+  pots, with near-ties (DECISIONS 81). The open question of opening more value hands against calling-station
+  tables (UTG opens 5% there) is dropped, not decided.
+- **Not checked:** `py gate.py --full` with the new Gate U pins (`GATED_OPEN_GRADING`, `GATED_UNOPENED_GRADING`,
+  `GATED_TIE_BB`).
+- **Rules out:** new trainer steps, gates, tuning or solving work.
+- **If poker comes back:** start from existing open-source solvers, bots and published solutions and package
+  them into a tool, rather than solving here (Ian, 2026-12-13). The idea is in `~/projects/ideas/inbox.md`, the
+  park in `~/projects/ideas/lists/parked.md`.

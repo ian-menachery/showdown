@@ -1,8 +1,8 @@
 # showdown
 
 Heads-up and six-max poker lab in Python: CFR solver, equity engine, push/fold, six-max exploit
-trainer, leak finder, live advisor (heads-up, not wired to any screen reader). Active since 2026-12-07
-(DECISIONS 66). Plan: `docs/ROADMAP.md`. Review findings: `docs/review-2026-12-07.md`.
+trainer, leak finder, live advisor (heads-up, not wired to any screen reader). Parked since 2026-12-13
+(DECISIONS 82): ask Ian before any new work. Last plan: `docs/ROADMAP.md`. Review findings: `docs/review-2026-12-07.md`.
 
 ## Run
 - `py gate.py` is the definition of done: ruff, format check, pytest with an 80% coverage floor, clean and pushed tree.
